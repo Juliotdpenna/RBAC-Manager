@@ -97,7 +97,7 @@ O projeto tem como foco o aprendizado prático de Python, desenvolvimento de API
 ### 1. Clonar o repositório
 
 ```bash
-git clone https://github.com/Juliotdpenna/projeto-rbac.git
+git clone https://github.com/Juliotdpenna/RBAC-Manager.git
 ```
 
 Acesse a pasta do projeto:
