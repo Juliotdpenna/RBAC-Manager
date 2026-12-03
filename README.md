@@ -103,7 +103,7 @@ git clone https://github.com/Juliotdpenna/RBAC-Manager.git
 Acesse a pasta do projeto:
 
 ```bash
-cd projeto-rbac
+cd RBAC-Manager
 ```
 
 ### 2. Preparar o backend
