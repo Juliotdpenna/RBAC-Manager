@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { fazerRequisicao } from '../services/api'
 import './Dashboard.css'
+import PainelGraficos from '../components/PainelGraficos'
 
 function Dashboard({ usuario, onLogout, onNavigate }) {
   const [indicadores, setIndicadores] = useState({
@@ -11,6 +12,7 @@ function Dashboard({ usuario, onLogout, onNavigate }) {
   })
 
   const [carregando, setCarregando] = useState(true)
+  const [listas, setListas] = useState({})
 
   useEffect(() => {
     let componenteAtivo = true
@@ -32,11 +34,13 @@ function Dashboard({ usuario, onLogout, onNavigate }) {
       }
 
       const novosIndicadores = {}
+      const novasListas = {}
 
       resultados.forEach((resultado, indice) => {
         const chave = consultas[indice].chave
 
         if (resultado.status === 'fulfilled') {
+          novasListas[chave] = resultado.value
           novosIndicadores[chave] = {
             valor: resultado.value.length,
             erro: null,
@@ -50,6 +54,7 @@ function Dashboard({ usuario, onLogout, onNavigate }) {
       })
 
       setIndicadores(novosIndicadores)
+      setListas(novasListas)
       setCarregando(false)
     }
 
@@ -192,6 +197,19 @@ function Dashboard({ usuario, onLogout, onNavigate }) {
               )
             })}
           </div>
+        </section>
+
+        <section className="dashboard-section">
+          <div className="section-heading">
+            <h3>Análise do ambiente</h3>
+            <p>Passe o mouse nos gráficos para ver os detalhes</p>
+          </div>
+
+          <PainelGraficos
+            listas={listas}
+            carregando={carregando}
+            onNavigate={onNavigate}
+          />
         </section>
       </section>
     </main>
