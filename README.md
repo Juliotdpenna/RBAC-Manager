@@ -228,14 +228,13 @@ python -m pytest
 ## Estrutura do projeto
 
 ```text
-Projeto_RBAC/
+RBAC-Manager/
 ├── database/
 ├── frontend/
 │   ├── src/
 │   └── ...
 ├── logs/
 ├── models/
-├── services/
 ├── tests/
 ├── utils/
 ├── .env.example
@@ -244,7 +243,6 @@ Projeto_RBAC/
 ├── cadastrar_permissoes_iniciais.py
 ├── configurar_administrador.py
 ├── criar_administrador_inicial.py
-├── main.py
 ├── README.md
 ├── redefinir_senha_admin.py
 └── requirements.txt
