@@ -12,7 +12,7 @@ function Dashboard({ usuario, onLogout, onNavigate }) {
   })
 
   const [carregando, setCarregando] = useState(true)
-    const [listas, setListas] = useState({})
+  const [listas, setListas] = useState({})
 
   useEffect(() => {
     let componenteAtivo = true
@@ -199,7 +199,7 @@ function Dashboard({ usuario, onLogout, onNavigate }) {
           </div>
         </section>
 
-                <section className="dashboard-section">
+        <section className="dashboard-section">
           <div className="section-heading">
             <h3>Análise do ambiente</h3>
             <p>Passe o mouse nos gráficos para ver os detalhes</p>
