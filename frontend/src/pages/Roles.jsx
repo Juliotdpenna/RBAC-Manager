@@ -519,7 +519,7 @@ function Roles({ usuario, onLogout, onNavigate }) {
                   Carregando permissões...
                 </div>
               ) : (
-                                <>
+                <>
                   <div className="grade-assoc">
                     <ListaAssociacao
                       titulo="Permissões associadas"

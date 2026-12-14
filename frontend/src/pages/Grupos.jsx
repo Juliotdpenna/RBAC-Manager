@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { fazerRequisicao } from '../services/api'
 import './Grupos.css'
 import BarraLateral from '../components/BarraLateral'
+import ListaAssociacao from '../components/ListaAssociacao'
 
 const formularioInicial = {
   nome: '',
@@ -306,6 +307,28 @@ function Grupos({ usuario, onLogout, onNavigate }) {
     return correspondePesquisa && correspondeStatus
   })
 
+  const usuariosParaAdicionar = grupoSelecionado
+    ? usuariosDisponiveis
+        .filter(
+          (item) =>
+            item.status &&
+            !grupoSelecionado.usuarios.some(
+              (associado) => associado.id === item.id
+            )
+        )
+        .map((item) => ({ ...item, descricao: item.matricula }))
+    : []
+
+  const rolesParaAdicionar = grupoSelecionado
+    ? rolesDisponiveis.filter(
+        (item) =>
+          item.status &&
+          !grupoSelecionado.roles.some(
+            (associada) => associada.id === item.id
+          )
+      )
+    : []
+
   return (
     <main className="dashboard-container">
       <BarraLateral
@@ -572,174 +595,60 @@ function Grupos({ usuario, onLogout, onNavigate }) {
                 </p>
               ) : (
                 <>
-                  {/* Gerenciamento de usuários */}
-                  <div className="user-form-grid">
-                    <div>
-                      <h4>Usuários associados</h4>
+                  <div className="grade-assoc">
+                    <ListaAssociacao
+                      titulo="Usuários associados"
+                      itens={grupoSelecionado.usuarios}
+                      mensagemVazia="Nenhum usuário associado a este grupo."
+                      rotuloAcao="Remover"
+                      variante="remover"
+                      estaAlterando={(item) =>
+                        itemEmAlteracao === `usuario-${item.id}`
+                      }
+                      aoAcionar={(item) =>
+                        alterarAssociacaoUsuario(item, true)
+                      }
+                    />
 
-                      {grupoSelecionado.usuarios.length === 0 ? (
-                        <p className="users-feedback">
-                          Nenhum usuário associado a este grupo.
-                        </p>
-                      ) : (
-                        grupoSelecionado.usuarios.map((usuarioItem) => (
-                          <div
-                            key={usuarioItem.id}
-                            className="user-actions"
-                          >
-                            <span>{usuarioItem.nome}</span>
-
-                            <button
-                              type="button"
-                              className="deactivate-user-button"
-                              disabled={
-                                itemEmAlteracao === `usuario-${usuarioItem.id}`
-                              }
-                              onClick={() =>
-                                alterarAssociacaoUsuario(usuarioItem, true)
-                              }
-                            >
-                              {itemEmAlteracao === `usuario-${usuarioItem.id}`
-                                ? 'Aguarde...'
-                                : 'Remover'}
-                            </button>
-                          </div>
-                        ))
-                      )}
-                    </div>
-
-                    <div>
-                      <h4>Adicionar usuários</h4>
-
-                      {usuariosDisponiveis
-                        .filter(
-                          (usuarioItem) =>
-                            usuarioItem.status &&
-                            !grupoSelecionado.usuarios.some(
-                              (associado) => associado.id === usuarioItem.id
-                            )
-                        )
-                        .map((usuarioItem) => (
-                          <div
-                            key={usuarioItem.id}
-                            className="user-actions"
-                          >
-                            <span>{usuarioItem.nome}</span>
-
-                            <button
-                              type="button"
-                              className="activate-user-button"
-                              disabled={
-                                itemEmAlteracao === `usuario-${usuarioItem.id}`
-                              }
-                              onClick={() =>
-                                alterarAssociacaoUsuario(usuarioItem, false)
-                              }
-                            >
-                              {itemEmAlteracao === `usuario-${usuarioItem.id}`
-                                ? 'Aguarde...'
-                                : 'Adicionar'}
-                            </button>
-                          </div>
-                        ))}
-
-                      {usuariosDisponiveis.filter(
-                        (usuarioItem) =>
-                          usuarioItem.status &&
-                          !grupoSelecionado.usuarios.some(
-                            (associado) => associado.id === usuarioItem.id
-                          )
-                      ).length === 0 && (
-                        <p className="users-feedback">
-                          Não há usuários ativos disponíveis para adicionar.
-                        </p>
-                      )}
-                    </div>
+                    <ListaAssociacao
+                      titulo="Adicionar usuários"
+                      itens={usuariosParaAdicionar}
+                      mensagemVazia="Não há usuários ativos disponíveis para adicionar."
+                      rotuloAcao="Adicionar"
+                      variante="adicionar"
+                      estaAlterando={(item) =>
+                        itemEmAlteracao === `usuario-${item.id}`
+                      }
+                      aoAcionar={(item) =>
+                        alterarAssociacaoUsuario(item, false)
+                      }
+                    />
                   </div>
 
-                  {/* Gerenciamento de Roles */}
-                  <div className="user-form-grid">
-                    <div>
-                      <h4>Roles associadas</h4>
+                  <div className="grade-assoc">
+                    <ListaAssociacao
+                      titulo="Roles associadas"
+                      itens={grupoSelecionado.roles}
+                      mensagemVazia="Nenhuma Role associada a este grupo."
+                      rotuloAcao="Remover"
+                      variante="remover"
+                      estaAlterando={(item) =>
+                        itemEmAlteracao === `role-${item.id}`
+                      }
+                      aoAcionar={(item) => alterarAssociacaoRole(item, true)}
+                    />
 
-                      {grupoSelecionado.roles.length === 0 ? (
-                        <p className="users-feedback">
-                          Nenhuma Role associada a este grupo.
-                        </p>
-                      ) : (
-                        grupoSelecionado.roles.map((roleItem) => (
-                          <div
-                            key={roleItem.id}
-                            className="user-actions"
-                          >
-                            <span>{roleItem.nome}</span>
-
-                            <button
-                              type="button"
-                              className="deactivate-user-button"
-                              disabled={
-                                itemEmAlteracao === `role-${roleItem.id}`
-                              }
-                              onClick={() =>
-                                alterarAssociacaoRole(roleItem, true)
-                              }
-                            >
-                              {itemEmAlteracao === `role-${roleItem.id}`
-                                ? 'Aguarde...'
-                                : 'Remover'}
-                            </button>
-                          </div>
-                        ))
-                      )}
-                    </div>
-
-                    <div>
-                      <h4>Adicionar Roles</h4>
-
-                      {rolesDisponiveis
-                        .filter(
-                          (roleItem) =>
-                            roleItem.status &&
-                            !grupoSelecionado.roles.some(
-                              (associada) => associada.id === roleItem.id
-                            )
-                        )
-                        .map((roleItem) => (
-                          <div
-                            key={roleItem.id}
-                            className="user-actions"
-                          >
-                            <span>{roleItem.nome}</span>
-
-                            <button
-                              type="button"
-                              className="activate-user-button"
-                              disabled={
-                                itemEmAlteracao === `role-${roleItem.id}`
-                              }
-                              onClick={() =>
-                                alterarAssociacaoRole(roleItem, false)
-                              }
-                            >
-                              {itemEmAlteracao === `role-${roleItem.id}`
-                                ? 'Aguarde...'
-                                : 'Adicionar'}
-                            </button>
-                          </div>
-                        ))}
-
-                      {rolesDisponiveis.filter(
-                        (roleItem) =>
-                          roleItem.status &&
-                          !grupoSelecionado.roles.some(
-                            (associada) => associada.id === roleItem.id
-                          )
-                      ).length === 0 && (
-                        <p className="users-feedback">
-                          Não há Roles ativas disponíveis para adicionar.
-                        </p>
-                      )}
-                    </div>
+                    <ListaAssociacao
+                      titulo="Adicionar Roles"
+                      itens={rolesParaAdicionar}
+                      mensagemVazia="Não há Roles ativas disponíveis para adicionar."
+                      rotuloAcao="Adicionar"
+                      variante="adicionar"
+                      estaAlterando={(item) =>
+                        itemEmAlteracao === `role-${item.id}`
+                      }
+                      aoAcionar={(item) => alterarAssociacaoRole(item, false)}
+                    />
                   </div>
                 </>
               )}
