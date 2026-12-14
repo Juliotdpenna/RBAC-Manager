@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { fazerRequisicao } from '../services/api'
 import './Roles.css'
 import BarraLateral from '../components/BarraLateral'
+import ListaAssociacao from '../components/ListaAssociacao'
 
 function Roles({ usuario, onLogout, onNavigate }) {
   const [roles, setRoles] = useState([])
@@ -254,6 +255,12 @@ function Roles({ usuario, onLogout, onNavigate }) {
 
     return correspondeBusca && correspondeStatus
   })
+
+  const permissoesParaAdicionar = permissoesDisponiveis.filter(
+    (permissao) =>
+      permissao.status &&
+      !permissoesRole.some((associada) => associada.id === permissao.id)
+  )
 
   return (
     <div className="dashboard-container">
@@ -513,75 +520,31 @@ function Roles({ usuario, onLogout, onNavigate }) {
                 </div>
               ) : (
                 <>
-                  <h4>Permissões associadas</h4>
+                  <div className="grade-assoc">
+                    <ListaAssociacao
+                      titulo="Permissões associadas"
+                      itens={permissoesRole}
+                      mensagemVazia="Esta Role ainda não possui permissões associadas."
+                      rotuloAcao="Remover"
+                      variante="remover"
+                      estaAlterando={(permissao) =>
+                        permissaoEmAlteracao === permissao.id
+                      }
+                      aoAcionar={alterarAssociacaoPermissao}
+                    />
 
-                  {permissoesRole.length === 0 ? (
-                    <p>Esta Role ainda não possui permissões associadas.</p>
-                  ) : (
-                    <ul>
-                      {permissoesRole.map((permissao) => (
-                        <li key={permissao.id}>
-                          <strong>{permissao.nome}</strong>
-                          <span> — {permissao.descricao}</span>
-                          <button
-                            className="deactivate-user-button"
-                            type="button"
-                            disabled={permissaoEmAlteracao === permissao.id}
-                            onClick={() =>
-                              alterarAssociacaoPermissao(permissao)
-                            }
-                          >
-                            {permissaoEmAlteracao === permissao.id
-                              ? 'Aguarde...'
-                              : 'Remover'}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-
-                  <h4>Adicionar permissão</h4>
-
-                  {permissoesDisponiveis.filter(
-                    (permissao) =>
-                      permissao.status &&
-                      !permissoesRole.some(
-                        (associada) => associada.id === permissao.id
-                      )
-                  ).length === 0 ? (
-                    <p>Não há permissões ativas disponíveis para adicionar.</p>
-                  ) : (
-                    <ul>
-                      {permissoesDisponiveis
-                        .filter(
-                          (permissao) =>
-                            permissao.status &&
-                            !permissoesRole.some(
-                              (associada) => associada.id === permissao.id
-                            )
-                        )
-                        .map((permissao) => (
-                          <li key={permissao.id}>
-                            <strong>{permissao.nome}</strong>
-                            <span> — {permissao.descricao}</span>
-                            <button
-                              className="activate-user-button"
-                              type="button"
-                              disabled={
-                                permissaoEmAlteracao === permissao.id
-                              }
-                              onClick={() =>
-                                alterarAssociacaoPermissao(permissao)
-                              }
-                            >
-                              {permissaoEmAlteracao === permissao.id
-                                ? 'Aguarde...'
-                                : 'Adicionar'}
-                            </button>
-                          </li>
-                        ))}
-                    </ul>
-                  )}
+                    <ListaAssociacao
+                      titulo="Adicionar permissão"
+                      itens={permissoesParaAdicionar}
+                      mensagemVazia="Não há permissões ativas disponíveis para adicionar."
+                      rotuloAcao="Adicionar"
+                      variante="adicionar"
+                      estaAlterando={(permissao) =>
+                        permissaoEmAlteracao === permissao.id
+                      }
+                      aoAcionar={alterarAssociacaoPermissao}
+                    />
+                  </div>
                 </>
               )}
             </div>
