@@ -1,7 +1,7 @@
-
 import { useEffect, useState } from 'react'
 import { fazerRequisicao } from '../services/api'
 import './Usuarios.css'
+import BarraLateral from '../components/BarraLateral'
 
 const formularioInicial = {
   nome: '',
@@ -218,71 +218,12 @@ function Usuarios({ usuario, onLogout, onNavigate }) {
 
   return (
     <main className="dashboard-container">
-      <aside className="dashboard-sidebar">
-        <div className="dashboard-brand">
-          <div className="brand-icon">
-            <span>R</span>
-          </div>
-
-          <div>
-            <h1>RBAC Manager</h1>
-            <p>IDENTITY & ACCESS MANAGEMENT</p>
-          </div>
-        </div>
-
-        <nav className="dashboard-navigation" aria-label="Menu principal">
-          <span className="navigation-label">MENU PRINCIPAL</span>
-
-          <button
-            className="navigation-item"
-            type="button"
-            onClick={() => onNavigate('dashboard')}
-          >
-            Dashboard
-          </button>
-
-          <button className="navigation-item active" type="button">
-            Usuários
-          </button>
-
-          <button
-            className="navigation-item"
-            type="button"
-            onClick={() => onNavigate('roles')}
-          >
-            Roles
-          </button>
-
-          <button
-            className="navigation-item"
-            type="button"
-            onClick={() => onNavigate('permissoes')}
-          >
-            Permissões
-          </button>
-
-          <button
-            className="navigation-item"
-            type="button"
-            onClick={() => onNavigate('grupos')}
-          >
-            Grupos
-          </button>
-          </nav>
-
-        <div className="sidebar-footer">
-          <span>Conectado como</span>
-          <strong>{usuario.nome}</strong>
-
-          <button
-            className="logout-button"
-            type="button"
-            onClick={onLogout}
-          >
-            Sair da conta
-          </button>
-        </div>
-      </aside>
+      <BarraLateral
+        usuario={usuario}
+        paginaAtual="usuarios"
+        onNavigate={onNavigate}
+        onLogout={onLogout}
+      />
 
       <section className="dashboard-content">
         <header className="dashboard-header">
