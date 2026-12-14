@@ -75,7 +75,7 @@ function Dashboard({ usuario, onLogout, onNavigate }) {
 
   return (
     <main className="dashboard-container">
-            <BarraLateral
+      <BarraLateral
         usuario={usuario}
         paginaAtual="dashboard"
         onNavigate={onNavigate}

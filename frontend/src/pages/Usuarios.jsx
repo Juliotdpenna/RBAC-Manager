@@ -218,7 +218,7 @@ function Usuarios({ usuario, onLogout, onNavigate }) {
 
   return (
     <main className="dashboard-container">
-            <BarraLateral
+      <BarraLateral
         usuario={usuario}
         paginaAtual="usuarios"
         onNavigate={onNavigate}
