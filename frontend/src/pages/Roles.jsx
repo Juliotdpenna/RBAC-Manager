@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { fazerRequisicao } from '../services/api'
 import './Roles.css'
 import BarraLateral from '../components/BarraLateral'
@@ -51,6 +51,22 @@ function Roles({ usuario, onLogout, onNavigate }) {
     } finally {
       setCarregandoPermissoes(false)
     }
+  }
+
+  function fecharPainel() {
+    setRoleSelecionada(null)
+    setPermissoesRole([])
+    setErro('')
+  }
+
+  // Abre o painel da Role; se ele já estiver aberto, fecha
+  function alternarPainel(role) {
+    if (roleSelecionada?.id === role.id) {
+      fecharPainel()
+      return
+    }
+
+    carregarPermissoes(role)
   }
 
   useEffect(() => {
@@ -197,6 +213,11 @@ function Roles({ usuario, onLogout, onNavigate }) {
       }
 
       setMensagemSucesso(`Role "${role.nome}" ${acao} com sucesso!`)
+
+      if (roleSelecionada?.id === role.id && role.status) {
+        fecharPainel()
+      }
+
       await atualizarTabela()
     } catch (erroAPI) {
       setErro(erroAPI.message)
@@ -424,60 +445,127 @@ function Roles({ usuario, onLogout, onNavigate }) {
                 </thead>
 
                 <tbody>
-                  {rolesFiltradas.map((role) => (
-                    <tr key={role.id}>
-                      <td>{role.id}</td>
-                      <td>{role.nome}</td>
-                      <td>{role.descricao}</td>
-                      <td>{role.permissoes.length}</td>
-                      <td>
-                        <span
-                          className={`user-status ${
-                            role.status ? 'active' : 'inactive'
-                          }`}
-                        >
-                          {role.status ? 'Ativa' : 'Inativa'}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="user-actions">
-                          <button
-                            className="edit-user-button"
-                            type="button"
-                            onClick={() => abrirEdicao(role)}
-                          >
-                            Editar
-                          </button>
+                  {rolesFiltradas.map((role) => {
+                    const painelAberto = roleSelecionada?.id === role.id
 
-                          <button
-                            className="edit-user-button"
-                            type="button"
-                            disabled={!role.status}
-                            onClick={() => carregarPermissoes(role)}
-                          >
-                            Permissões
-                          </button>
+                    return (
+                      <Fragment key={role.id}>
+                        <tr className={painelAberto ? 'linha-selecionada' : ''}>
+                          <td>{role.id}</td>
+                          <td>{role.nome}</td>
+                          <td>{role.descricao}</td>
+                          <td>{role.permissoes.length}</td>
+                          <td>
+                            <span
+                              className={`user-status ${
+                                role.status ? 'active' : 'inactive'
+                              }`}
+                            >
+                              {role.status ? 'Ativa' : 'Inativa'}
+                            </span>
+                          </td>
+                          <td>
+                            <div className="user-actions">
+                              <button
+                                className="edit-user-button"
+                                type="button"
+                                onClick={() => abrirEdicao(role)}
+                              >
+                                Editar
+                              </button>
 
-                          <button
-                            className={
-                              role.status
-                                ? 'deactivate-user-button'
-                                : 'activate-user-button'
-                            }
-                            type="button"
-                            disabled={roleEmAlteracao === role.id}
-                            onClick={() => alterarStatusRole(role)}
-                          >
-                            {roleEmAlteracao === role.id
-                              ? 'Aguarde...'
-                              : role.status
-                                ? 'Desativar'
-                                : 'Reativar'}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                              <button
+                                className="edit-user-button"
+                                type="button"
+                                disabled={!role.status}
+                                aria-expanded={painelAberto}
+                                onClick={() => alternarPainel(role)}
+                              >
+                                {painelAberto ? 'Ocultar' : 'Permissões'}
+                              </button>
+
+                              <button
+                                className={
+                                  role.status
+                                    ? 'deactivate-user-button'
+                                    : 'activate-user-button'
+                                }
+                                type="button"
+                                disabled={roleEmAlteracao === role.id}
+                                onClick={() => alterarStatusRole(role)}
+                              >
+                                {roleEmAlteracao === role.id
+                                  ? 'Aguarde...'
+                                  : role.status
+                                    ? 'Desativar'
+                                    : 'Reativar'}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+
+                        {painelAberto && (
+                          <tr className="linha-expandida">
+                            <td colSpan="6">
+                              <div className="user-form">
+                                <div className="users-heading">
+                                  <div>
+                                    <h3>
+                                      Permissões da Role: {roleSelecionada.nome}
+                                    </h3>
+                                    <p>
+                                      Associe ou remova permissões desta função
+                                      de acesso.
+                                    </p>
+                                  </div>
+
+                                  <button
+                                    className="cancel-user-button"
+                                    type="button"
+                                    onClick={fecharPainel}
+                                  >
+                                    Fechar
+                                  </button>
+                                </div>
+
+                                {carregandoPermissoes ? (
+                                  <div className="users-feedback">
+                                    Carregando permissões...
+                                  </div>
+                                ) : (
+                                  <div className="grade-assoc">
+                                    <ListaAssociacao
+                                      titulo="Permissões associadas"
+                                      itens={permissoesRole}
+                                      mensagemVazia="Esta Role ainda não possui permissões associadas."
+                                      rotuloAcao="Remover"
+                                      variante="remover"
+                                      estaAlterando={(permissao) =>
+                                        permissaoEmAlteracao === permissao.id
+                                      }
+                                      aoAcionar={alterarAssociacaoPermissao}
+                                    />
+
+                                    <ListaAssociacao
+                                      titulo="Adicionar permissão"
+                                      itens={permissoesParaAdicionar}
+                                      mensagemVazia="Não há permissões ativas disponíveis para adicionar."
+                                      rotuloAcao="Adicionar"
+                                      variante="adicionar"
+                                      estaAlterando={(permissao) =>
+                                        permissaoEmAlteracao === permissao.id
+                                      }
+                                      aoAcionar={alterarAssociacaoPermissao}
+                                    />
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    )
+                  })}
 
                   {rolesFiltradas.length === 0 && (
                     <tr>
@@ -488,65 +576,6 @@ function Roles({ usuario, onLogout, onNavigate }) {
                   )}
                 </tbody>
               </table>
-            </div>
-          )}
-
-          {roleSelecionada && (
-            <div className="user-form">
-              <div className="users-heading">
-                <div>
-                  <h3>Permissões da Role: {roleSelecionada.nome}</h3>
-                  <p>
-                    Associe ou remova permissões desta função de acesso.
-                  </p>
-                </div>
-
-                <button
-                  className="cancel-user-button"
-                  type="button"
-                  onClick={() => {
-                    setRoleSelecionada(null)
-                    setPermissoesRole([])
-                    setErro('')
-                  }}
-                >
-                  Fechar
-                </button>
-              </div>
-
-              {carregandoPermissoes ? (
-                <div className="users-feedback">
-                  Carregando permissões...
-                </div>
-              ) : (
-                <>
-                  <div className="grade-assoc">
-                    <ListaAssociacao
-                      titulo="Permissões associadas"
-                      itens={permissoesRole}
-                      mensagemVazia="Esta Role ainda não possui permissões associadas."
-                      rotuloAcao="Remover"
-                      variante="remover"
-                      estaAlterando={(permissao) =>
-                        permissaoEmAlteracao === permissao.id
-                      }
-                      aoAcionar={alterarAssociacaoPermissao}
-                    />
-
-                    <ListaAssociacao
-                      titulo="Adicionar permissão"
-                      itens={permissoesParaAdicionar}
-                      mensagemVazia="Não há permissões ativas disponíveis para adicionar."
-                      rotuloAcao="Adicionar"
-                      variante="adicionar"
-                      estaAlterando={(permissao) =>
-                        permissaoEmAlteracao === permissao.id
-                      }
-                      aoAcionar={alterarAssociacaoPermissao}
-                    />
-                  </div>
-                </>
-              )}
             </div>
           )}
         </section>
