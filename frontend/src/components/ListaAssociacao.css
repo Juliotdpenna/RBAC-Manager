@@ -120,3 +120,21 @@
     grid-template-columns: 1fr;
   }
 }
+
+.users-table .linha-selecionada td {
+  background: #0f1c33;
+}
+
+.users-table .linha-expandida:hover {
+  background: transparent;
+}
+
+.users-table .linha-expandida > td {
+  padding: 0;
+  background: #0b1424;
+}
+
+.linha-expandida .user-form {
+  margin: 0;
+  border-radius: 0;
+}

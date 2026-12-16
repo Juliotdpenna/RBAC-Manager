@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { fazerRequisicao } from '../services/api'
 import './Grupos.css'
 import BarraLateral from '../components/BarraLateral'
@@ -89,6 +89,16 @@ function Grupos({ usuario, onLogout, onNavigate }) {
     } finally {
       setCarregandoAssociacoes(false)
     }
+  }
+
+  // Abre o painel do grupo; se ele já estiver aberto, fecha
+  function alternarPainel(grupo) {
+    if (grupoSelecionado?.id === grupo.id) {
+      setGrupoSelecionado(null)
+      return
+    }
+
+    carregarAssociacoes(grupo)
   }
 
   // Adiciona ou remove um usuário do grupo
@@ -504,61 +514,163 @@ function Grupos({ usuario, onLogout, onNavigate }) {
                 </thead>
 
                 <tbody>
-                  {gruposFiltrados.map((grupo) => (
-                    <tr key={grupo.id}>
-                      <td>{grupo.id}</td>
-                      <td>{grupo.nome}</td>
-                      <td>{grupo.descricao}</td>
-                      <td>{grupo.usuarios.length}</td>
-                      <td>{grupo.roles.length}</td>
-                      <td>
-                        <span
-                          className={`user-status ${
-                            grupo.status ? 'active' : 'inactive'
-                          }`}
-                        >
-                          {grupo.status ? 'Ativo' : 'Inativo'}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="user-actions">
-                          <button
-                            className="edit-user-button"
-                            type="button"
-                            onClick={() => abrirEdicao(grupo)}
-                          >
-                            Editar
-                          </button>
+                  {gruposFiltrados.map((grupo) => {
+                    const painelAberto = grupoSelecionado?.id === grupo.id
 
-                          <button
-                            className="edit-user-button"
-                            type="button"
-                            onClick={() => carregarAssociacoes(grupo)}
-                            disabled={!grupo.status}
-                          >
-                            Gerenciar
-                          </button>
+                    return (
+                      <Fragment key={grupo.id}>
+                        <tr className={painelAberto ? 'linha-selecionada' : ''}>
+                          <td>{grupo.id}</td>
+                          <td>{grupo.nome}</td>
+                          <td>{grupo.descricao}</td>
+                          <td>{grupo.usuarios.length}</td>
+                          <td>{grupo.roles.length}</td>
+                          <td>
+                            <span
+                              className={`user-status ${
+                                grupo.status ? 'active' : 'inactive'
+                              }`}
+                            >
+                              {grupo.status ? 'Ativo' : 'Inativo'}
+                            </span>
+                          </td>
+                          <td>
+                            <div className="user-actions">
+                              <button
+                                className="edit-user-button"
+                                type="button"
+                                onClick={() => abrirEdicao(grupo)}
+                              >
+                                Editar
+                              </button>
 
-                          <button
-                            className={
-                              grupo.status
-                                ? 'deactivate-user-button'
-                                : 'activate-user-button'
-                            }
-                            type="button"
-                            disabled={grupoEmAlteracao === grupo.id}
-                            onClick={() => alterarStatusGrupo(grupo)}
-                          >
-                            {grupoEmAlteracao === grupo.id
-                              ? 'Aguarde...'
-                              : grupo.status
-                                ? 'Desativar'
-                                : 'Reativar'}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                              <button
+                                className="edit-user-button"
+                                type="button"
+                                onClick={() => alternarPainel(grupo)}
+                                disabled={!grupo.status}
+                                aria-expanded={painelAberto}
+                              >
+                                {painelAberto ? 'Ocultar' : 'Gerenciar'}
+                              </button>
+
+                              <button
+                                className={
+                                  grupo.status
+                                    ? 'deactivate-user-button'
+                                    : 'activate-user-button'
+                                }
+                                type="button"
+                                disabled={grupoEmAlteracao === grupo.id}
+                                onClick={() => alterarStatusGrupo(grupo)}
+                              >
+                                {grupoEmAlteracao === grupo.id
+                                  ? 'Aguarde...'
+                                  : grupo.status
+                                    ? 'Desativar'
+                                    : 'Reativar'}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+
+                        {painelAberto && (
+                          <tr className="linha-expandida">
+                            <td colSpan="7">
+                              <section className="user-form">
+                                <div className="users-heading">
+                                  <div>
+                                    <h3>
+                                      Gerenciar grupo: {grupoSelecionado.nome}
+                                    </h3>
+                                    <p>Associe usuários e Roles a este grupo.</p>
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    className="cancel-user-button"
+                                    onClick={() => setGrupoSelecionado(null)}
+                                  >
+                                    Fechar
+                                  </button>
+                                </div>
+
+                                {carregandoAssociacoes ? (
+                                  <p className="users-feedback">
+                                    Carregando associações...
+                                  </p>
+                                ) : (
+                                  <>
+                                    <div className="grade-assoc">
+                                      <ListaAssociacao
+                                        titulo="Usuários associados"
+                                        itens={grupoSelecionado.usuarios}
+                                        mensagemVazia="Nenhum usuário associado a este grupo."
+                                        rotuloAcao="Remover"
+                                        variante="remover"
+                                        estaAlterando={(item) =>
+                                          itemEmAlteracao ===
+                                          `usuario-${item.id}`
+                                        }
+                                        aoAcionar={(item) =>
+                                          alterarAssociacaoUsuario(item, true)
+                                        }
+                                      />
+
+                                      <ListaAssociacao
+                                        titulo="Adicionar usuários"
+                                        itens={usuariosParaAdicionar}
+                                        mensagemVazia="Não há usuários ativos disponíveis para adicionar."
+                                        rotuloAcao="Adicionar"
+                                        variante="adicionar"
+                                        estaAlterando={(item) =>
+                                          itemEmAlteracao ===
+                                          `usuario-${item.id}`
+                                        }
+                                        aoAcionar={(item) =>
+                                          alterarAssociacaoUsuario(item, false)
+                                        }
+                                      />
+                                    </div>
+
+                                    <div className="grade-assoc">
+                                      <ListaAssociacao
+                                        titulo="Roles associadas"
+                                        itens={grupoSelecionado.roles}
+                                        mensagemVazia="Nenhuma Role associada a este grupo."
+                                        rotuloAcao="Remover"
+                                        variante="remover"
+                                        estaAlterando={(item) =>
+                                          itemEmAlteracao === `role-${item.id}`
+                                        }
+                                        aoAcionar={(item) =>
+                                          alterarAssociacaoRole(item, true)
+                                        }
+                                      />
+
+                                      <ListaAssociacao
+                                        titulo="Adicionar Roles"
+                                        itens={rolesParaAdicionar}
+                                        mensagemVazia="Não há Roles ativas disponíveis para adicionar."
+                                        rotuloAcao="Adicionar"
+                                        variante="adicionar"
+                                        estaAlterando={(item) =>
+                                          itemEmAlteracao === `role-${item.id}`
+                                        }
+                                        aoAcionar={(item) =>
+                                          alterarAssociacaoRole(item, false)
+                                        }
+                                      />
+                                    </div>
+                                  </>
+                                )}
+                              </section>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    )
+                  })}
 
                   {gruposFiltrados.length === 0 && (
                     <tr>
@@ -570,89 +682,6 @@ function Grupos({ usuario, onLogout, onNavigate }) {
                 </tbody>
               </table>
             </div>
-          )}
-
-          {grupoSelecionado && (
-            <section className="user-form">
-              <div className="users-heading">
-                <div>
-                  <h3>Gerenciar grupo: {grupoSelecionado.nome}</h3>
-                  <p>Associe usuários e Roles a este grupo.</p>
-                </div>
-
-                <button
-                  type="button"
-                  className="cancel-user-button"
-                  onClick={() => setGrupoSelecionado(null)}
-                >
-                  Fechar
-                </button>
-              </div>
-
-              {carregandoAssociacoes ? (
-                <p className="users-feedback">
-                  Carregando associações...
-                </p>
-              ) : (
-                <>
-                  <div className="grade-assoc">
-                    <ListaAssociacao
-                      titulo="Usuários associados"
-                      itens={grupoSelecionado.usuarios}
-                      mensagemVazia="Nenhum usuário associado a este grupo."
-                      rotuloAcao="Remover"
-                      variante="remover"
-                      estaAlterando={(item) =>
-                        itemEmAlteracao === `usuario-${item.id}`
-                      }
-                      aoAcionar={(item) =>
-                        alterarAssociacaoUsuario(item, true)
-                      }
-                    />
-
-                    <ListaAssociacao
-                      titulo="Adicionar usuários"
-                      itens={usuariosParaAdicionar}
-                      mensagemVazia="Não há usuários ativos disponíveis para adicionar."
-                      rotuloAcao="Adicionar"
-                      variante="adicionar"
-                      estaAlterando={(item) =>
-                        itemEmAlteracao === `usuario-${item.id}`
-                      }
-                      aoAcionar={(item) =>
-                        alterarAssociacaoUsuario(item, false)
-                      }
-                    />
-                  </div>
-
-                  <div className="grade-assoc">
-                    <ListaAssociacao
-                      titulo="Roles associadas"
-                      itens={grupoSelecionado.roles}
-                      mensagemVazia="Nenhuma Role associada a este grupo."
-                      rotuloAcao="Remover"
-                      variante="remover"
-                      estaAlterando={(item) =>
-                        itemEmAlteracao === `role-${item.id}`
-                      }
-                      aoAcionar={(item) => alterarAssociacaoRole(item, true)}
-                    />
-
-                    <ListaAssociacao
-                      titulo="Adicionar Roles"
-                      itens={rolesParaAdicionar}
-                      mensagemVazia="Não há Roles ativas disponíveis para adicionar."
-                      rotuloAcao="Adicionar"
-                      variante="adicionar"
-                      estaAlterando={(item) =>
-                        itemEmAlteracao === `role-${item.id}`
-                      }
-                      aoAcionar={(item) => alterarAssociacaoRole(item, false)}
-                    />
-                  </div>
-                </>
-              )}
-            </section>
           )}
         </section>
       </section>
