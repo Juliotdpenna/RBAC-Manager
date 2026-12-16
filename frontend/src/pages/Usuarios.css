@@ -299,3 +299,85 @@
 .activate-user-button:hover {
   background: #204735;
 }
+
+/* Botões de ação das tabelas */
+
+.user-actions {
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.edit-user-button,
+.deactivate-user-button,
+.activate-user-button {
+  min-height: 32px;
+}
+
+/* Separa a ação de risco (desativar/reativar) das demais */
+
+.user-actions .deactivate-user-button,
+.user-actions .activate-user-button {
+  position: relative;
+  margin-left: 16px;
+}
+
+.user-actions .deactivate-user-button::before,
+.user-actions .activate-user-button::before {
+  content: '';
+  position: absolute;
+  top: 15%;
+  left: -12px;
+  width: 1px;
+  height: 70%;
+  background: #293951;
+}
+
+/* Estado desabilitado */
+
+.edit-user-button:disabled,
+.deactivate-user-button:disabled,
+.activate-user-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.edit-user-button:disabled:hover {
+  background: #142b46;
+}
+
+.deactivate-user-button:disabled:hover {
+  background: #351d28;
+}
+
+.activate-user-button:disabled:hover {
+  background: #173528;
+}
+
+/* Foco por teclado */
+
+.edit-user-button:focus-visible,
+.deactivate-user-button:focus-visible,
+.activate-user-button:focus-visible,
+.new-user-button:focus-visible,
+.save-user-button:focus-visible,
+.cancel-user-button:focus-visible {
+  outline: 2px solid #8db7ef;
+  outline-offset: 2px;
+}
+
+/* Tabelas sem rolagem lateral */
+
+.users-table {
+  white-space: normal;
+}
+
+.users-table th,
+.users-table td {
+  padding: 14px 12px;
+}
+
+.users-table th,
+.user-status,
+.user-actions button {
+  white-space: nowrap;
+}

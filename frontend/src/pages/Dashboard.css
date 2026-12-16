@@ -285,3 +285,13 @@
     font-size: 21px;
   }
 }
+
+@media (min-width: 701px) and (max-width: 1400px) {
+  .dashboard-sidebar {
+    width: 230px;
+  }
+
+  .dashboard-content {
+    padding: 30px;
+  }
+}
