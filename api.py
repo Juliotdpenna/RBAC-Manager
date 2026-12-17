@@ -1,5 +1,5 @@
 import sqlite3
-
+import regras
 from fastapi import FastAPI, HTTPException, Depends, Request
 from fastapi.middleware.cors import CORSMiddleware
 from utils.rate_limiting import verificar_limite, registrar_tentativa_falha
@@ -57,6 +57,11 @@ from schemas import (
     UsuarioAtualizacao,
     UsuarioCriacao,
 )
+from regras import (
+    PERMISSOES_PROTEGIDAS,
+    bloquear_role_protegida,
+    exigir_posse_das_permissoes,
+)
 from models.usuario import Usuario
 from models.role import Role
 from models.permissao import Permissao
@@ -77,29 +82,6 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
-PERMISSOES_PROTEGIDAS = {
-    "GERENCIAR_PERMISSOES",
-    "GERENCIAR_ROLES",
-    "GERENCIAR_GRUPOS",
-}
-ROLE_PROTEGIDA = "ROLE_ADMINISTRADOR"
-
-def bloquear_role_protegida(role_id: int):
-    role = next((r for r in consultar_roles() if r.id == role_id), None)
-
-    if role is not None and role.nome == ROLE_PROTEGIDA:
-        raise HTTPException(
-            status_code=409,
-            detail="Esta Role é protegida e não pode ser alterada.",
-        )
-
-
-def exigir_posse_das_permissoes(usuario, permissoes):
-    if any(not usuario.pode_acessar(p) for p in permissoes):
-        raise HTTPException(
-            status_code=403,
-            detail="Você não pode conceder permissões que não possui.",
-        )
 
 @app.get("/")
 def inicio():
