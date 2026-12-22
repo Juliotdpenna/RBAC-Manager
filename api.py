@@ -1,22 +1,12 @@
 import sqlite3
-import regras
-from fastapi import FastAPI, HTTPException, Depends, Request
+from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from utils.rate_limiting import verificar_limite, registrar_tentativa_falha
 from utils.logs import logger
 from utils.configuracao import configuracao_docs, obter_origens_permitidas
+from routers import auth
+from utils.seguranca import gerar_hash_senha 
 
-from utils.seguranca import (
-    verificar_senha,
-    verificar_senha_falsa,
-    gerar_hash_senha,
-)
-from utils.autenticacao import (
-    criar_access_token,
-    TEMPO_EXPIRACAO_MINUTOS,
-    obter_usuario_atual,
-    exigir_permissao,
-)
+from utils.autenticacao import exigir_permissao 
 from database.repositorio import (
     atualizar_usuario,
     cadastrar_usuario,
@@ -32,7 +22,6 @@ from database.repositorio import (
     consultar_grupos,
     associar_usuario_grupo,
     associar_role_grupo,
-    consultar_usuario_login,
     desativar_permissao,
     atualizar_role,
     desativar_role,
@@ -49,7 +38,6 @@ from database.repositorio import (
 from schemas import (
     GrupoAtualizacao,
     GrupoEntrada,
-    LoginEntrada,
     PermissaoAtualizacao,
     PermissaoEntrada,
     RoleAtualizacao,
@@ -82,6 +70,7 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
+app.include_router(auth.router)
 
 @app.get("/")
 def inicio():
@@ -1193,86 +1182,4 @@ def adicionar_role_ao_grupo(
         "mensagem": "Role associada ao grupo com sucesso.",
         "grupo_id": grupo_id,
         "role_id": role_id,
-    }
-
-@app.post("/auth/login")
-def realizar_login(dados: LoginEntrada, request: Request):
-    ip = request.client.host if request.client else "desconhecido"
-
-    if not verificar_limite(ip, dados.matricula):
-        logger.warning(
-            "LOGIN_BLOQUEADO | IP=%s",
-            ip
-        )
-        raise HTTPException(
-            status_code=429,
-            detail="Muitas tentativas de login. Aguarde 1 minuto."
-        )
-
-    registro = consultar_usuario_login(dados.matricula)
-
-    if registro is None:
-        registrar_tentativa_falha(ip, dados.matricula)
-        verificar_senha_falsa(dados.senha)
-        logger.warning(
-            "LOGIN_FALHA | Motivo=Usuario_nao_encontrado | IP=%s",
-            ip
-        )
-        raise HTTPException(
-            status_code=401,
-            detail="Matrícula ou senha inválida."
-        )
-
-    usuario_id, _, status, senha_hash = registro
-
-    if not status or not senha_hash:
-        registrar_tentativa_falha(ip, dados.matricula)
-        verificar_senha_falsa(dados.senha)
-        logger.warning(
-            "LOGIN_FALHA | Usuario_ID=%s | Motivo=Usuario_inativo_ou_sem_hash | IP=%s",
-            usuario_id,
-            ip
-        )
-        raise HTTPException(
-            status_code=401,
-            detail="Matrícula ou senha inválida."
-        )
-
-    if not verificar_senha(dados.senha, senha_hash):
-        registrar_tentativa_falha(ip, dados.matricula)
-        logger.warning(
-            "LOGIN_FALHA | Usuario_ID=%s | Motivo=Senha_invalida | IP=%s",
-            usuario_id,
-            ip
-        )
-        raise HTTPException(
-            status_code=401,
-            detail="Matrícula ou senha inválida."
-        )
-
-    token = criar_access_token(usuario_id)
-
-    logger.info(
-        "LOGIN_SUCESSO | Usuario_ID=%s | IP=%s",
-        usuario_id,
-        ip
-    )
-
-    return {
-        "access_token": token,
-        "token_type": "bearer",
-        "expires_in": TEMPO_EXPIRACAO_MINUTOS * 60
-    }
-
-@app.get("/auth/me")
-def consultar_usuario_autenticado(
-    usuario_autenticado=Depends(obter_usuario_atual)
-):
-    return {
-        "id": usuario_autenticado.id,
-        "nome": usuario_autenticado.nome,
-        "matricula": usuario_autenticado.matricula,
-        "departamento": usuario_autenticado.departamento,
-        "cargo": usuario_autenticado.cargo,
-        "status": usuario_autenticado.status
     }

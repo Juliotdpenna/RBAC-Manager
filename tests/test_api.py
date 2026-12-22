@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
-import api
+
 from api import app
+from routers import auth as rota_auth
 from utils.rate_limiting import LIMITE_POR_IP
 
 client = TestClient(app)
@@ -26,26 +27,26 @@ def test_listar_usuarios_sem_token():
 
 def test_login_com_credenciais_validas(monkeypatch):
     registro = (
-    1,
-    "12345",
-    True,
-    "hash-ficticio"
-)
+        1,
+        "12345",
+        True,
+        "hash-ficticio"
+    )
 
     monkeypatch.setattr(
-        api,
+        rota_auth,
         "consultar_usuario_login",
         lambda matricula: registro
     )
 
     monkeypatch.setattr(
-        api,
+        rota_auth,
         "verificar_senha",
         lambda senha, senha_hash: True
     )
 
     monkeypatch.setattr(
-        api,
+        rota_auth,
         "criar_access_token",
         lambda usuario_id: "token-de-teste"
     )
@@ -72,13 +73,13 @@ def test_login_com_senha_incorreta(monkeypatch):
     )
 
     monkeypatch.setattr(
-        api,
+        rota_auth,
         "consultar_usuario_login",
         lambda matricula: registro
     )
 
     monkeypatch.setattr(
-        api,
+        rota_auth,
         "verificar_senha",
         lambda senha, senha_hash: False
     )
@@ -96,7 +97,7 @@ def test_login_com_senha_incorreta(monkeypatch):
 
 def test_login_com_matricula_inexistente(monkeypatch):
     monkeypatch.setattr(
-        api,
+        rota_auth,
         "consultar_usuario_login",
         lambda matricula: None
     )
@@ -111,6 +112,7 @@ def test_login_com_matricula_inexistente(monkeypatch):
 
     assert resposta.status_code == 401
 
+
 def test_login_com_senha_gigante():
     resposta = client.post(
         "/auth/login",
@@ -124,12 +126,12 @@ def test_login_usuario_inativo_executa_verificacao_falsa(monkeypatch):
     chamadas = []
 
     monkeypatch.setattr(
-        api,
+        rota_auth,
         "consultar_usuario_login",
         lambda matricula: (1, "12345", False, "hash-ficticio"),
     )
     monkeypatch.setattr(
-        api, "verificar_senha_falsa", lambda senha: chamadas.append(senha)
+        rota_auth, "verificar_senha_falsa", lambda senha: chamadas.append(senha)
     )
 
     resposta = client.post(
@@ -144,9 +146,9 @@ def test_login_usuario_inativo_executa_verificacao_falsa(monkeypatch):
 def test_login_matricula_inexistente_executa_verificacao_falsa(monkeypatch):
     chamadas = []
 
-    monkeypatch.setattr(api, "consultar_usuario_login", lambda matricula: None)
+    monkeypatch.setattr(rota_auth, "consultar_usuario_login", lambda matricula: None)
     monkeypatch.setattr(
-        api, "verificar_senha_falsa", lambda senha: chamadas.append(senha)
+        rota_auth, "verificar_senha_falsa", lambda senha: chamadas.append(senha)
     )
 
     resposta = client.post(
@@ -159,8 +161,8 @@ def test_login_matricula_inexistente_executa_verificacao_falsa(monkeypatch):
 
 
 def test_login_retorna_429_apos_tentativas_falhas(monkeypatch):
-    monkeypatch.setattr(api, "consultar_usuario_login", lambda matricula: None)
-    monkeypatch.setattr(api, "verificar_senha_falsa", lambda senha: None)
+    monkeypatch.setattr(rota_auth, "consultar_usuario_login", lambda matricula: None)
+    monkeypatch.setattr(rota_auth, "verificar_senha_falsa", lambda senha: None)
     corpo = {"matricula": "99999", "senha": "senha-ficticia"}
 
     for _ in range(LIMITE_POR_IP):
