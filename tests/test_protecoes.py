@@ -10,6 +10,7 @@ from utils.autenticacao import obter_usuario_atual
 from models.role import Role
 from models.grupo import Grupo
 from routers import permissoes as rota_permissoes
+from routers import roles as rota_roles
 
 client = TestClient(app)
 
@@ -27,7 +28,6 @@ def admin_simulado(monkeypatch):
 
     app.dependency_overrides[obter_usuario_atual] = lambda: admin
     monkeypatch.setattr(autenticacao, "consultar_permissoes", lambda: permissoes)
-    monkeypatch.setattr(api, "consultar_permissoes", lambda: permissoes)
 
     yield admin
 
@@ -89,7 +89,7 @@ def test_nao_concede_permissao_que_nao_possui(admin_simulado, monkeypatch):
         lambda permissao: permissao.nome == "GERENCIAR_ROLES"
     )
     alvo = Permissao(50, "VISUALIZAR_CRM", "descricao", True)
-    monkeypatch.setattr(api, "consultar_permissoes", lambda: [alvo])
+    monkeypatch.setattr(rota_roles, "consultar_permissoes", lambda: [alvo])
 
     resposta = client.post("/roles/5/permissoes/50")
 
@@ -98,9 +98,9 @@ def test_nao_concede_permissao_que_nao_possui(admin_simulado, monkeypatch):
 
 def test_concede_permissao_que_possui(admin_simulado, monkeypatch):
     alvo = Permissao(50, "VISUALIZAR_CRM", "descricao", True)
-    monkeypatch.setattr(api, "consultar_permissoes", lambda: [alvo])
+    monkeypatch.setattr(rota_roles, "consultar_permissoes", lambda: [alvo])
     monkeypatch.setattr(
-        api, "associar_permissao_role", lambda role_id, permissao_id: None
+        rota_roles, "associar_permissao_role", lambda role_id, permissao_id: None
     )
 
     resposta = client.post("/roles/5/permissoes/50")
