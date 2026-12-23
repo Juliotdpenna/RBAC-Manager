@@ -9,6 +9,7 @@ from models.usuario import Usuario
 from utils.autenticacao import obter_usuario_atual
 from models.role import Role
 from models.grupo import Grupo
+from routers import permissoes as rota_permissoes
 
 client = TestClient(app)
 
@@ -61,7 +62,7 @@ def test_nao_permite_desativar_a_propria_conta(admin_simulado):
 
 def test_nao_permite_desativar_permissao_protegida(admin_simulado, monkeypatch):
     protegida = Permissao(99, "GERENCIAR_PERMISSOES", "descricao", True)
-    monkeypatch.setattr(api, "consultar_permissoes", lambda: [protegida])
+    monkeypatch.setattr(rota_permissoes, "consultar_permissoes", lambda: [protegida])
 
     resposta = client.delete("/permissoes/99")
 
