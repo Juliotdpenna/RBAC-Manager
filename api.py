@@ -3,10 +3,10 @@ from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from utils.logs import logger
 from utils.configuracao import configuracao_docs, obter_origens_permitidas
-from routers import auth
-from utils.seguranca import gerar_hash_senha 
+from routers import auth, permissoes
+from utils.seguranca import gerar_hash_senha
 
-from utils.autenticacao import exigir_permissao 
+from utils.autenticacao import exigir_permissao
 from database.repositorio import (
     atualizar_usuario,
     cadastrar_usuario,
@@ -15,20 +15,16 @@ from database.repositorio import (
     reativar_usuario,
     cadastrar_role,
     consultar_roles,
-    cadastrar_permissao,
     consultar_permissoes,
     associar_permissao_role,
     cadastrar_grupo,
     consultar_grupos,
     associar_usuario_grupo,
     associar_role_grupo,
-    desativar_permissao,
     atualizar_role,
     desativar_role,
     reativar_role,
     desassociar_permissao_role,
-    atualizar_permissao,
-    reativar_permissao,
     atualizar_grupo,
     desativar_grupo,
     reativar_grupo,
@@ -38,21 +34,17 @@ from database.repositorio import (
 from schemas import (
     GrupoAtualizacao,
     GrupoEntrada,
-    PermissaoAtualizacao,
-    PermissaoEntrada,
     RoleAtualizacao,
     RoleEntrada,
     UsuarioAtualizacao,
     UsuarioCriacao,
 )
 from regras import (
-    PERMISSOES_PROTEGIDAS,
     bloquear_role_protegida,
     exigir_posse_das_permissoes,
 )
 from models.usuario import Usuario
 from models.role import Role
-from models.permissao import Permissao
 from models.grupo import Grupo
 
 app = FastAPI(
@@ -71,6 +63,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(permissoes.router)
 
 @app.get("/")
 def inicio():
@@ -356,188 +349,6 @@ def criar_role(
         "id": role.id,
     }
 
-
-@app.get("/permissoes")
-def listar_permissoes(
-    usuario_autenticado=Depends(exigir_permissao("VISUALIZAR_PERMISSOES"))
-):
-    permissoes = consultar_permissoes()
-
-    return [
-        {
-            "id": permissao.id,
-            "nome": permissao.nome,
-            "descricao": permissao.descricao,
-            "status": permissao.status,
-        }
-        for permissao in permissoes
-    ]
-
-@app.post("/permissoes", status_code=201)
-def criar_permissao(
-    dados: PermissaoEntrada,
-    usuario_autenticado=Depends(exigir_permissao("GERENCIAR_PERMISSOES"))
-):
-    permissao = Permissao(
-        None,  # ID será gerado automaticamente pelo banco de dados
-        dados.nome,
-        dados.descricao,
-        dados.status,
-    )
-
-    try:
-        cadastrar_permissao(permissao)
-        logger.info(
-            "PERMISSAO_CRIADA | Admin_ID=%s | Permissao_ID=%s",
-            usuario_autenticado.id,
-            permissao.id
-        )
-    except sqlite3.IntegrityError:
-        raise HTTPException(
-            status_code=409,
-            detail="ID ou nome da permissão já cadastrado, ou dados inválidos.",
-        )
-    except Exception:
-        raise HTTPException(
-            status_code=500,
-            detail="Erro interno ao cadastrar permissão.",
-        )
-
-    return {
-        "mensagem": "Permissão cadastrada com sucesso.",
-        "id": permissao.id,
-    }
-
-@app.delete("/permissoes/{permissao_id}")
-def excluir_permissao(
-    permissao_id: int,
-    usuario_autenticado=Depends(
-        exigir_permissao("GERENCIAR_PERMISSOES")
-    )
-):
-    alvo = next(
-        (p for p in consultar_permissoes() if p.id == permissao_id),
-        None,
-    )
-    if alvo is not None and alvo.nome in PERMISSOES_PROTEGIDAS:
-        raise HTTPException(
-            status_code=409,
-            detail="Esta permissão é protegida e não pode ser desativada.",
-        )
-    try:
-        desativar_permissao(permissao_id)
-        logger.info(
-            "PERMISSAO_DESATIVADA | Admin_ID=%s | Permissao_ID=%s",
-            usuario_autenticado.id,
-            permissao_id
-        )
-
-    except ValueError:
-        raise HTTPException(
-            status_code=404,
-            detail="Permissão não encontrada ou já desativada.",
-        )
-
-    except Exception:
-        raise HTTPException(
-            status_code=500,
-            detail="Erro interno ao desativar permissão.",
-        )
-
-    return {
-        "mensagem": "Permissão desativada com sucesso.",
-        "id": permissao_id,
-    }
-
-@app.put("/permissoes/{permissao_id}")
-def atualizar_permissao_api(
-    permissao_id: int,
-    dados: PermissaoAtualizacao,
-    usuario_autenticado=Depends(
-        exigir_permissao("GERENCIAR_PERMISSOES")
-    )
-):
-    permissao_existente = next(
-        (p for p in consultar_permissoes() if p.id == permissao_id),
-        None,
-    )
-
-    if permissao_existente is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Permissão não encontrada.",
-        )
-    if permissao_existente.nome in PERMISSOES_PROTEGIDAS:
-        raise HTTPException(
-            status_code=409,
-            detail="Esta permissão é protegida e não pode ser alterada.",
-        )
-
-    permissao_existente.nome = dados.nome
-    permissao_existente.descricao = dados.descricao
-
-    try:
-        atualizar_permissao(permissao_existente)
-        logger.info(
-            "PERMISSAO_ATUALIZADA | Admin_ID=%s | Permissao_ID=%s",
-            usuario_autenticado.id,
-            permissao_id
-        )
-
-    except sqlite3.IntegrityError:
-        raise HTTPException(
-            status_code=409,
-            detail="Já existe uma permissão com o nome informado.",
-        )
-
-    except ValueError:
-        raise HTTPException(
-            status_code=404,
-            detail="Permissão não encontrada.",
-        )
-
-    except Exception:
-        raise HTTPException(
-            status_code=500,
-            detail="Erro interno ao atualizar permissão.",
-        )
-
-    return {
-        "mensagem": "Permissão atualizada com sucesso.",
-        "id": permissao_id,
-    }
-
-@app.patch("/permissoes/{permissao_id}/reativar")
-def reativar_permissao_api(
-    permissao_id: int,
-    usuario_autenticado=Depends(
-        exigir_permissao("GERENCIAR_PERMISSOES")
-    )
-):
-    try:
-        reativar_permissao(permissao_id)
-        logger.info(
-            "PERMISSAO_REATIVADA | Admin_ID=%s | Permissao_ID=%s",
-            usuario_autenticado.id,
-            permissao_id
-        )
-
-    except ValueError:
-        raise HTTPException(
-            status_code=404,
-            detail="Permissão não encontrada ou já ativa.",
-        )
-
-    except Exception:
-        raise HTTPException(
-            status_code=500,
-            detail="Erro interno ao reativar permissão.",
-        )
-
-    return {
-        "mensagem": "Permissão reativada com sucesso.",
-        "id": permissao_id,
-    }
 
 @app.post("/roles/{role_id}/permissoes/{permissao_id}")
 def associar_permissao_a_role(
