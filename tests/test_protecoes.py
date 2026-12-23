@@ -123,3 +123,20 @@ def test_acesso_negado_gera_log(admin_simulado, caplog):
 
     assert resposta.status_code == 403
     assert "ACESSO_NEGADO" in caplog.text
+
+def test_nao_adiciona_role_com_permissoes_que_nao_possui_ao_grupo(
+    admin_simulado, monkeypatch
+):
+    admin_simulado.pode_acessar = (
+        lambda permissao: permissao.nome == "GERENCIAR_GRUPOS"
+    )
+    role = Role(5, "ROLE_PODEROSA", "descricao", True)
+    role.permissoes = [Permissao(60, "VISUALIZAR_CRM", "descricao", True)]
+    grupo = Grupo(3, "Grupo", "descricao", True)
+
+    monkeypatch.setattr(api, "consultar_grupos", lambda: [grupo])
+    monkeypatch.setattr(api, "consultar_roles", lambda: [role])
+
+    resposta = client.post("/grupos/3/roles/5")
+
+    assert resposta.status_code == 403

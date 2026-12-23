@@ -11,6 +11,7 @@ from database.repositorio import (
     atualizar_usuario,
     cadastrar_usuario,
     consultar_usuarios,
+    consultar_roles,
     desativar_usuario,
     reativar_usuario,
     cadastrar_grupo,
