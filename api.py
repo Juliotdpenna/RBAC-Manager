@@ -1,24 +1,12 @@
 import sqlite3
-
-from fastapi import FastAPI, HTTPException, Depends, Request
-from pydantic import BaseModel, Field, field_validator
+from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from utils.rate_limiting import verificar_limite, registrar_tentativa_falha
 from utils.logs import logger
-from typing import Annotated
 from utils.configuracao import configuracao_docs, obter_origens_permitidas
+from routers import auth
+from utils.seguranca import gerar_hash_senha 
 
-from utils.seguranca import (
-    verificar_senha,
-    verificar_senha_falsa,
-    gerar_hash_senha,
-)
-from utils.autenticacao import (
-    criar_access_token,
-    TEMPO_EXPIRACAO_MINUTOS,
-    obter_usuario_atual,
-    exigir_permissao,
-)
+from utils.autenticacao import exigir_permissao 
 from database.repositorio import (
     atualizar_usuario,
     cadastrar_usuario,
@@ -34,7 +22,6 @@ from database.repositorio import (
     consultar_grupos,
     associar_usuario_grupo,
     associar_role_grupo,
-    consultar_usuario_login,
     desativar_permissao,
     atualizar_role,
     desativar_role,
@@ -47,6 +34,21 @@ from database.repositorio import (
     reativar_grupo,
     desassociar_usuario_grupo,
     desassociar_role_grupo,
+)
+from schemas import (
+    GrupoAtualizacao,
+    GrupoEntrada,
+    PermissaoAtualizacao,
+    PermissaoEntrada,
+    RoleAtualizacao,
+    RoleEntrada,
+    UsuarioAtualizacao,
+    UsuarioCriacao,
+)
+from regras import (
+    PERMISSOES_PROTEGIDAS,
+    bloquear_role_protegida,
+    exigir_posse_das_permissoes,
 )
 from models.usuario import Usuario
 from models.role import Role
@@ -68,168 +70,7 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
-PERMISSOES_PROTEGIDAS = {
-    "GERENCIAR_PERMISSOES",
-    "GERENCIAR_ROLES",
-    "GERENCIAR_GRUPOS",
-}
-ROLE_PROTEGIDA = "ROLE_ADMINISTRADOR"
-
-Nome = Annotated[str, Field(max_length=100)]
-Descricao = Annotated[str, Field(max_length=255)]
-Matricula = Annotated[str, Field(max_length=50)]
-
-
-def bloquear_role_protegida(role_id: int):
-    role = next((r for r in consultar_roles() if r.id == role_id), None)
-
-    if role is not None and role.nome == ROLE_PROTEGIDA:
-        raise HTTPException(
-            status_code=409,
-            detail="Esta Role é protegida e não pode ser alterada.",
-        )
-
-
-def exigir_posse_das_permissoes(usuario, permissoes):
-    if any(not usuario.pode_acessar(p) for p in permissoes):
-        raise HTTPException(
-            status_code=403,
-            detail="Você não pode conceder permissões que não possui.",
-        )
-
-
-class UsuarioCriacao(BaseModel):
-    nome: Nome
-    matricula: Matricula
-    departamento: Nome
-    cargo: Nome
-    senha: str = Field(min_length=12, max_length=128)
-
-    @field_validator("nome", "matricula", "departamento", "cargo")
-    @classmethod
-    def validar_campos_obrigatorios(cls, valor):
-        valor = valor.strip()
-
-        if not valor:
-            raise ValueError("Este campo não pode ficar vazio.")
-
-        return valor
-
-class UsuarioAtualizacao(BaseModel):
-    nome: Nome
-    matricula: Matricula
-    departamento: Nome
-    cargo: Nome
-
-    @field_validator("nome", "matricula", "departamento", "cargo")
-    @classmethod
-    def validar_campos_obrigatorios(cls, valor):
-        valor = valor.strip()
-
-        if not valor:
-            raise ValueError("Este campo não pode ficar vazio.")
-
-        return valor
-
-class RoleEntrada(BaseModel):
-    nome: Nome
-    descricao: Descricao
-
-    @field_validator("nome", "descricao")
-    @classmethod
-    def validar_campos_obrigatorios(cls, valor):
-        valor = valor.strip()
-
-        if not valor:
-            raise ValueError("Este campo não pode ficar vazio.")
-
-        return valor
-
-class RoleAtualizacao(BaseModel):
-    nome: Nome
-    descricao: Descricao
-
-    @field_validator("nome", "descricao")
-    @classmethod
-    def validar_campos_obrigatorios(cls, valor):
-        valor = valor.strip()
-
-        if not valor:
-            raise ValueError("Este campo não pode ficar vazio.")
-
-        return valor
-
-class PermissaoEntrada(BaseModel):
-    nome: Nome
-    descricao: Descricao
-    status: bool
-
-    @field_validator("nome", "descricao")
-    @classmethod
-    def validar_campos_obrigatorios(cls, valor):
-        valor = valor.strip()
-
-        if not valor:
-            raise ValueError("Este campo não pode ficar vazio.")
-
-        return valor
-
-class PermissaoAtualizacao(BaseModel):
-    nome: Nome
-    descricao: Descricao
-
-    @field_validator("nome", "descricao")
-    @classmethod
-    def validar_campos_obrigatorios(cls, valor):
-        valor = valor.strip()
-
-        if not valor:
-            raise ValueError("Este campo não pode ficar vazio.")
-
-        return valor
-
-class LoginEntrada(BaseModel):
-    matricula: str = Field(min_length=1, max_length=50)
-    senha: str = Field(min_length=1, max_length=128)
-
-    @field_validator("matricula")
-    @classmethod
-    def validar_matricula(cls, valor):
-        valor = valor.strip()
-
-        if not valor:
-            raise ValueError("A matrícula não pode ficar vazia.")
-
-        return valor
-
-class GrupoEntrada(BaseModel):
-    nome: str = Field(min_length=1, max_length=100)
-    descricao: str = Field(min_length=1, max_length=255)
-    status: bool
-
-    @field_validator("nome", "descricao")
-    @classmethod
-    def validar_campos_obrigatorios(cls, valor):
-        valor = valor.strip()
-
-        if not valor:
-            raise ValueError("Este campo não pode ficar vazio.")
-
-        return valor
-
-class GrupoAtualizacao(BaseModel):
-    nome: Nome
-    descricao: Descricao
-
-    @field_validator("nome", "descricao")
-    @classmethod
-    def validar_campos_obrigatorios(cls, valor):
-        valor = valor.strip()
-
-        if not valor:
-            raise ValueError("Este campo não pode ficar vazio.")
-
-        return valor
+app.include_router(auth.router)
 
 @app.get("/")
 def inicio():
@@ -1341,86 +1182,4 @@ def adicionar_role_ao_grupo(
         "mensagem": "Role associada ao grupo com sucesso.",
         "grupo_id": grupo_id,
         "role_id": role_id,
-    }
-
-@app.post("/auth/login")
-def realizar_login(dados: LoginEntrada, request: Request):
-    ip = request.client.host if request.client else "desconhecido"
-
-    if not verificar_limite(ip, dados.matricula):
-        logger.warning(
-            "LOGIN_BLOQUEADO | IP=%s",
-            ip
-        )
-        raise HTTPException(
-            status_code=429,
-            detail="Muitas tentativas de login. Aguarde 1 minuto."
-        )
-
-    registro = consultar_usuario_login(dados.matricula)
-
-    if registro is None:
-        registrar_tentativa_falha(ip, dados.matricula)
-        verificar_senha_falsa(dados.senha)
-        logger.warning(
-            "LOGIN_FALHA | Motivo=Usuario_nao_encontrado | IP=%s",
-            ip
-        )
-        raise HTTPException(
-            status_code=401,
-            detail="Matrícula ou senha inválida."
-        )
-
-    usuario_id, _, status, senha_hash = registro
-
-    if not status or not senha_hash:
-        registrar_tentativa_falha(ip, dados.matricula)
-        verificar_senha_falsa(dados.senha)
-        logger.warning(
-            "LOGIN_FALHA | Usuario_ID=%s | Motivo=Usuario_inativo_ou_sem_hash | IP=%s",
-            usuario_id,
-            ip
-        )
-        raise HTTPException(
-            status_code=401,
-            detail="Matrícula ou senha inválida."
-        )
-
-    if not verificar_senha(dados.senha, senha_hash):
-        registrar_tentativa_falha(ip, dados.matricula)
-        logger.warning(
-            "LOGIN_FALHA | Usuario_ID=%s | Motivo=Senha_invalida | IP=%s",
-            usuario_id,
-            ip
-        )
-        raise HTTPException(
-            status_code=401,
-            detail="Matrícula ou senha inválida."
-        )
-
-    token = criar_access_token(usuario_id)
-
-    logger.info(
-        "LOGIN_SUCESSO | Usuario_ID=%s | IP=%s",
-        usuario_id,
-        ip
-    )
-
-    return {
-        "access_token": token,
-        "token_type": "bearer",
-        "expires_in": TEMPO_EXPIRACAO_MINUTOS * 60
-    }
-
-@app.get("/auth/me")
-def consultar_usuario_autenticado(
-    usuario_autenticado=Depends(obter_usuario_atual)
-):
-    return {
-        "id": usuario_autenticado.id,
-        "nome": usuario_autenticado.nome,
-        "matricula": usuario_autenticado.matricula,
-        "departamento": usuario_autenticado.departamento,
-        "cargo": usuario_autenticado.cargo,
-        "status": usuario_autenticado.status
     }
