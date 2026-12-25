@@ -1,7 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
 import regras
-import api
 import utils.autenticacao as autenticacao
 from api import app
 from models.permissao import Permissao
@@ -11,6 +10,7 @@ from models.role import Role
 from models.grupo import Grupo
 from routers import permissoes as rota_permissoes
 from routers import roles as rota_roles
+from routers import grupos as rota_grupos
 
 client = TestClient(app)
 
@@ -46,8 +46,8 @@ def test_nao_adiciona_usuario_a_grupo_com_permissoes_que_nao_possui(
     grupo.roles.append(role)
     alvo = Usuario(9, "Alvo", "M9", "TI", "Cargo", True, None)
 
-    monkeypatch.setattr(api, "consultar_grupos", lambda: [grupo])
-    monkeypatch.setattr(api, "consultar_usuarios", lambda: [alvo])
+    monkeypatch.setattr(rota_grupos, "consultar_grupos", lambda: [grupo])
+    monkeypatch.setattr(rota_grupos, "consultar_usuarios", lambda: [alvo])
 
     resposta = client.post("/grupos/3/usuarios/9")
 
@@ -134,8 +134,8 @@ def test_nao_adiciona_role_com_permissoes_que_nao_possui_ao_grupo(
     role.permissoes = [Permissao(60, "VISUALIZAR_CRM", "descricao", True)]
     grupo = Grupo(3, "Grupo", "descricao", True)
 
-    monkeypatch.setattr(api, "consultar_grupos", lambda: [grupo])
-    monkeypatch.setattr(api, "consultar_roles", lambda: [role])
+    monkeypatch.setattr(rota_grupos, "consultar_grupos", lambda: [grupo])
+    monkeypatch.setattr(rota_grupos, "consultar_roles", lambda: [role])
 
     resposta = client.post("/grupos/3/roles/5")
 
