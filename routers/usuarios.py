@@ -14,6 +14,7 @@ from schemas import UsuarioAtualizacao, UsuarioCriacao
 from utils.autenticacao import exigir_permissao
 from utils.logs import logger
 from utils.seguranca import gerar_hash_senha
+from regras import exigir_alvo_menos_privilegiado
 
 router = APIRouter(prefix="/usuarios", tags=["Usuários"])
 
@@ -144,6 +145,8 @@ def atualizar_usuario_api(
             detail="Usuário não encontrado.",
         )
 
+    exigir_alvo_menos_privilegiado(usuario_autenticado, usuario_existente)
+
     usuario_existente.nome = dados.nome
     usuario_existente.matricula = dados.matricula
     usuario_existente.departamento = dados.departamento
@@ -192,6 +195,16 @@ def excluir_usuario(
             detail="Você não pode desativar a própria conta.",
         )
 
+    alvo = next((u for u in consultar_usuarios() if u.id == usuario_id), None)
+
+    if alvo is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Usuário não encontrado ou já desativado.",
+        )
+
+    exigir_alvo_menos_privilegiado(usuario_autenticado, alvo)
+
     try:
         desativar_usuario(usuario_id)
         logger.info(
@@ -221,6 +234,16 @@ def reativar_usuario_api(
     usuario_id: int,
     usuario_autenticado=Depends(exigir_permissao("DESATIVAR_USUARIOS"))
 ):
+    alvo = next((u for u in consultar_usuarios() if u.id == usuario_id), None)
+
+    if alvo is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Usuário não encontrado ou já ativo.",
+        )
+
+    exigir_alvo_menos_privilegiado(usuario_autenticado, alvo)
+
     try:
         reativar_usuario(usuario_id)
         logger.info(

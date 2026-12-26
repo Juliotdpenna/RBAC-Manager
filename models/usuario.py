@@ -71,3 +71,18 @@ class Usuario:
                         return True
 
         return False
+
+    def permissoes_efetivas(self):
+        """Permissões ativas que a conta teria, sem considerar o status da própria conta."""
+        roles = [role for role in self.roles_diretas if role.status]
+
+        for grupo in self.grupos:
+            if grupo.status:
+                roles.extend(role for role in grupo.roles if role.status)
+
+        return [
+            permissao
+            for role in roles
+            for permissao in role.permissoes
+            if permissao.status
+        ]
