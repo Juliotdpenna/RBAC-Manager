@@ -83,7 +83,7 @@ def test_nao_edita_conta_mais_privilegiada(solicitante, monkeypatch):
     )
 
     resposta = client.put("/usuarios/9", json=CORPO_EDICAO)
-  
+    
     assert resposta.status_code == 403
 
 

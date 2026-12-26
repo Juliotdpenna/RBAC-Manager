@@ -27,6 +27,7 @@ def exigir_posse_das_permissoes(usuario, permissoes):
             detail="Você não pode conceder permissões que não possui.",
         )
 
+
 def exigir_alvo_menos_privilegiado(usuario, alvo):
     if any(not usuario.pode_acessar(p) for p in alvo.permissoes_efetivas()):
         raise HTTPException(

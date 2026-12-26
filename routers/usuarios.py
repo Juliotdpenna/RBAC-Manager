@@ -10,11 +10,11 @@ from database.repositorio import (
     reativar_usuario,
 )
 from models.usuario import Usuario
+from regras import exigir_alvo_menos_privilegiado
 from schemas import UsuarioAtualizacao, UsuarioCriacao
 from utils.autenticacao import exigir_permissao
 from utils.logs import logger
 from utils.seguranca import gerar_hash_senha
-from regras import exigir_alvo_menos_privilegiado
 
 router = APIRouter(prefix="/usuarios", tags=["Usuários"])
 
