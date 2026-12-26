@@ -26,3 +26,11 @@ def exigir_posse_das_permissoes(usuario, permissoes):
             status_code=403,
             detail="Você não pode conceder permissões que não possui.",
         )
+
+
+def exigir_alvo_menos_privilegiado(usuario, alvo):
+    if any(not usuario.pode_acessar(p) for p in alvo.permissoes_efetivas()):
+        raise HTTPException(
+            status_code=403,
+            detail="Você não pode alterar uma conta com mais privilégios que a sua.",
+        )

@@ -247,6 +247,19 @@ def reativar_role_api(
     role_id: int,
     usuario_autenticado=Depends(exigir_permissao("GERENCIAR_ROLES"))
 ):
+    role = next((r for r in consultar_roles() if r.id == role_id), None)
+
+    if role is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Role não encontrada ou já ativa.",
+        )
+
+    exigir_posse_das_permissoes(
+        usuario_autenticado,
+        [p for p in role.permissoes if p.status],
+    )
+    
     try:
         reativar_role(role_id)
         logger.info(

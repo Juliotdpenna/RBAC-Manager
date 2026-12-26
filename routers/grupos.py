@@ -228,6 +228,25 @@ def reativar_grupo_api(
         exigir_permissao("GERENCIAR_GRUPOS")
     )
 ):
+    grupo = next((g for g in consultar_grupos() if g.id == grupo_id), None)
+
+    if grupo is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Grupo não encontrado ou já ativo.",
+        )
+
+    exigir_posse_das_permissoes(
+        usuario_autenticado,
+        [
+            p
+            for r in grupo.roles
+            if r.status
+            for p in r.permissoes
+            if p.status
+        ],
+    )
+    
     try:
         reativar_grupo(grupo_id)
         logger.info(
