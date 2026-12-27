@@ -1127,9 +1127,6 @@ def reativar_permissao(permissao_id, conexao=None):
         if fechar_conexao:
             conexao.close()
 
-# Cole esta função no FINAL de database/repositorio.py.
-# Ela usa os imports que o arquivo já tem (conectar, Role, Permissao, Usuario, Grupo).
-
 
 def consultar_usuario_por_id(usuario_id, conexao=None):
     """Carrega um único usuário com Roles diretas, grupos e permissões.
