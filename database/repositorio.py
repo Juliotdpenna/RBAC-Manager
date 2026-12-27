@@ -1126,3 +1126,154 @@ def reativar_permissao(permissao_id, conexao=None):
     finally:
         if fechar_conexao:
             conexao.close()
+
+# Cole esta função no FINAL de database/repositorio.py.
+# Ela usa os imports que o arquivo já tem (conectar, Role, Permissao, Usuario, Grupo).
+
+
+def consultar_usuario_por_id(usuario_id, conexao=None):
+    """Carrega um único usuário com Roles diretas, grupos e permissões.
+
+    Faz um número fixo de consultas (5), qualquer que seja o tamanho do
+    banco, e não lê o hash da senha.
+    """
+    fechar_conexao = conexao is None
+
+    if fechar_conexao:
+        conexao = conectar()
+
+    try:
+        registro = conexao.execute(
+            """
+            SELECT id, nome, matricula, departamento, cargo, status
+            FROM usuarios
+            WHERE id = ?
+            """,
+            (usuario_id,)
+        ).fetchone()
+
+        if registro is None:
+            return None
+
+        usuario = Usuario(
+            registro[0],
+            registro[1],
+            registro[2],
+            registro[3],
+            registro[4],
+            bool(registro[5]),
+            None
+        )
+
+        # Permissões de todas as Roles do usuário (diretas e via grupos)
+        registros_permissoes = conexao.execute(
+            """
+            SELECT rp.role_id, p.id, p.nome, p.descricao, p.status
+            FROM role_permissoes rp
+            JOIN permissoes p ON p.id = rp.permissao_id
+            WHERE rp.role_id IN (
+                SELECT role_id
+                FROM usuario_roles
+                WHERE usuario_id = ?
+                UNION
+                SELECT gr.role_id
+                FROM grupo_roles gr
+                JOIN grupo_usuarios gu ON gu.grupo_id = gr.grupo_id
+                WHERE gu.usuario_id = ?
+            )
+            ORDER BY rp.role_id, p.id
+            """,
+            (usuario_id, usuario_id)
+        ).fetchall()
+
+        permissoes_por_role = {}
+
+        for registro_permissao in registros_permissoes:
+            permissoes_por_role.setdefault(registro_permissao[0], []).append(
+                Permissao(
+                    registro_permissao[1],
+                    registro_permissao[2],
+                    registro_permissao[3],
+                    bool(registro_permissao[4])
+                )
+            )
+
+        roles_por_id = {}
+
+        def montar_role(registro_role):
+            role = roles_por_id.get(registro_role[0])
+
+            if role is None:
+                role = Role(
+                    registro_role[0],
+                    registro_role[1],
+                    registro_role[2],
+                    bool(registro_role[3])
+                )
+                role.permissoes = permissoes_por_role.get(role.id, [])
+                roles_por_id[role.id] = role
+
+            return role
+
+        # Roles atribuídas diretamente
+        roles_diretas = conexao.execute(
+            """
+            SELECT r.id, r.nome, r.descricao, r.status
+            FROM roles r
+            JOIN usuario_roles ur ON ur.role_id = r.id
+            WHERE ur.usuario_id = ?
+            ORDER BY r.id
+            """,
+            (usuario_id,)
+        ).fetchall()
+
+        for registro_role in roles_diretas:
+            usuario.roles_diretas.append(montar_role(registro_role))
+
+        # Grupos do usuário
+        registros_grupos = conexao.execute(
+            """
+            SELECT g.id, g.nome, g.descricao, g.status
+            FROM grupos g
+            JOIN grupo_usuarios gu ON gu.grupo_id = g.id
+            WHERE gu.usuario_id = ?
+            ORDER BY g.id
+            """,
+            (usuario_id,)
+        ).fetchall()
+
+        grupos_por_id = {}
+
+        for registro_grupo in registros_grupos:
+            grupo = Grupo(
+                registro_grupo[0],
+                registro_grupo[1],
+                registro_grupo[2],
+                bool(registro_grupo[3])
+            )
+            grupo.usuarios.append(usuario)
+            usuario.grupos.append(grupo)
+            grupos_por_id[grupo.id] = grupo
+
+        # Roles de cada grupo do usuário
+        roles_dos_grupos = conexao.execute(
+            """
+            SELECT gr.grupo_id, r.id, r.nome, r.descricao, r.status
+            FROM grupo_roles gr
+            JOIN roles r ON r.id = gr.role_id
+            JOIN grupo_usuarios gu ON gu.grupo_id = gr.grupo_id
+            WHERE gu.usuario_id = ?
+            ORDER BY gr.grupo_id, r.id
+            """,
+            (usuario_id,)
+        ).fetchall()
+
+        for registro_role_grupo in roles_dos_grupos:
+            grupo = grupos_por_id[registro_role_grupo[0]]
+            grupo.roles.append(montar_role(registro_role_grupo[1:]))
+
+        return usuario
+
+    finally:
+        if fechar_conexao:
+            conexao.close()
