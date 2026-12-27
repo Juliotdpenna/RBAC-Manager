@@ -9,7 +9,7 @@ from utils.logs import logger
 
 from database.repositorio import (
     consultar_permissoes,
-    consultar_usuarios,
+    consultar_usuario_por_id,
 )
 
 load_dotenv()  # Carrega as variáveis de ambiente do arquivo .env
@@ -98,12 +98,7 @@ def obter_usuario_atual(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    usuarios = consultar_usuarios()
-
-    usuario = next(
-        (u for u in usuarios if u.id == int(usuario_id)),
-        None,
-    )
+    usuario = consultar_usuario_por_id(int(usuario_id))
 
     if usuario is None or not usuario.status:
         raise HTTPException(
