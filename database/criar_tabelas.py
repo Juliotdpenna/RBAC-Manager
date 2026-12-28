@@ -97,6 +97,37 @@ def criar_tabelas(caminho_banco=None):
             )
         """)
 
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS auditoria (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                data_hora TEXT NOT NULL,
+                ator_id INTEGER,
+                acao TEXT NOT NULL,
+                alvo_tipo TEXT,
+                alvo_id INTEGER,
+                resultado TEXT NOT NULL
+                    CHECK (resultado IN ('SUCESSO', 'NEGADO', 'FALHA')),
+                ip TEXT,
+                detalhes TEXT
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TRIGGER IF NOT EXISTS auditoria_sem_alteracao
+            BEFORE UPDATE ON auditoria
+            BEGIN
+                SELECT RAISE(ABORT, 'A trilha de auditoria não pode ser alterada.');
+            END
+        """)
+
+        cursor.execute("""
+            CREATE TRIGGER IF NOT EXISTS auditoria_sem_exclusao
+            BEFORE DELETE ON auditoria
+            BEGIN
+                SELECT RAISE(ABORT, 'A trilha de auditoria não pode ser apagada.');
+            END
+        """)
+
         conexao.commit()
         print("Tabelas criadas com sucesso.")
 

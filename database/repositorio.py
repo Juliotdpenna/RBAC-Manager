@@ -3,6 +3,7 @@ from models.role import Role
 from models.permissao import Permissao
 from models.usuario import Usuario
 from models.grupo import Grupo
+from datetime import datetime, timezone
 
 def cadastrar_role(role, conexao=None):
     fechar_conexao = conexao is None
@@ -1270,6 +1271,87 @@ def consultar_usuario_por_id(usuario_id, conexao=None):
             grupo.roles.append(montar_role(registro_role_grupo[1:]))
 
         return usuario
+
+    finally:
+        if fechar_conexao:
+            conexao.close()
+
+
+def registrar_auditoria(
+    acao,
+    ator_id=None,
+    alvo_tipo=None,
+    alvo_id=None,
+    resultado="SUCESSO",
+    ip=None,
+    detalhes=None,
+    conexao=None,
+):
+    """Insere um evento na trilha de auditoria (tabela só de inserção)."""
+    fechar_conexao = conexao is None
+
+    if fechar_conexao:
+        conexao = conectar()
+
+    try:
+        conexao.execute(
+            """
+            INSERT INTO auditoria (
+                data_hora, ator_id, acao, alvo_tipo,
+                alvo_id, resultado, ip, detalhes
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                ator_id,
+                acao,
+                alvo_tipo,
+                alvo_id,
+                resultado,
+                ip,
+                detalhes,
+            )
+        )
+
+        if fechar_conexao:
+            conexao.commit()
+
+    except Exception:
+        if fechar_conexao:
+            conexao.rollback()
+        raise
+
+    finally:
+        if fechar_conexao:
+            conexao.close()
+
+
+def consultar_auditoria(limite=100, conexao=None):
+    """Devolve os eventos mais recentes primeiro, como lista de dicionários."""
+    fechar_conexao = conexao is None
+
+    if fechar_conexao:
+        conexao = conectar()
+
+    try:
+        registros = conexao.execute(
+            """
+            SELECT id, data_hora, ator_id, acao, alvo_tipo,
+                   alvo_id, resultado, ip, detalhes
+            FROM auditoria
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limite,)
+        ).fetchall()
+
+        colunas = (
+            "id", "data_hora", "ator_id", "acao", "alvo_tipo",
+            "alvo_id", "resultado", "ip", "detalhes",
+        )
+
+        return [dict(zip(colunas, registro)) for registro in registros]
 
     finally:
         if fechar_conexao:
