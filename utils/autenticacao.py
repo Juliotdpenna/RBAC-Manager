@@ -5,7 +5,7 @@ import jwt
 from dotenv import load_dotenv
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from utils.logs import logger
+from utils.auditoria import registrar_evento
 
 from database.repositorio import (
     consultar_permissoes,
@@ -124,10 +124,12 @@ def exigir_permissao(nome_permissao: str):
         )
         
         if permissao is None or not permissao.status:
-            logger.warning(
-                "ACESSO_NEGADO | Usuario_ID=%s | Permissao=%s | Motivo=Permissao_inexistente_ou_desativada",
-                usuario.id,
-                nome_permissao,
+            registrar_evento(
+                "ACESSO_NEGADO",
+                ator_id=usuario.id,
+                alvo_tipo="permissao",
+                resultado="NEGADO",
+                detalhes=f"Permissao={nome_permissao}; Motivo=Permissao_inexistente_ou_desativada",
             )
             raise HTTPException(
                 status_code=403,
@@ -135,10 +137,13 @@ def exigir_permissao(nome_permissao: str):
             )
 
         if not usuario.pode_acessar(permissao):
-            logger.warning(
-                "ACESSO_NEGADO | Usuario_ID=%s | Permissao=%s | Motivo=Sem_permissao",
-                usuario.id,
-                nome_permissao,
+            registrar_evento(
+                "ACESSO_NEGADO",
+                ator_id=usuario.id,
+                alvo_tipo="permissao",
+                alvo_id=permissao.id,
+                resultado="NEGADO",
+                detalhes=f"Permissao={nome_permissao}; Motivo=Sem_permissao",
             )
             raise HTTPException(
                 status_code=403,

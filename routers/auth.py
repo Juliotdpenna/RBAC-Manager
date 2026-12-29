@@ -2,12 +2,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from database.repositorio import consultar_usuario_login
 from schemas import LoginEntrada
+from utils.auditoria import registrar_evento
 from utils.autenticacao import (
     TEMPO_EXPIRACAO_MINUTOS,
     criar_access_token,
     obter_usuario_atual,
 )
-from utils.logs import logger
 from utils.rate_limiting import registrar_tentativa_falha, verificar_limite
 from utils.seguranca import verificar_senha, verificar_senha_falsa
 
@@ -19,9 +19,10 @@ def realizar_login(dados: LoginEntrada, request: Request):
     ip = request.client.host if request.client else "desconhecido"
 
     if not verificar_limite(ip, dados.matricula):
-        logger.warning(
-            "LOGIN_BLOQUEADO | IP=%s",
-            ip
+        registrar_evento(
+            "LOGIN_BLOQUEADO",
+            resultado="NEGADO",
+            detalhes="Excesso de tentativas de login",
         )
         raise HTTPException(
             status_code=429,
@@ -33,9 +34,11 @@ def realizar_login(dados: LoginEntrada, request: Request):
     if registro is None:
         registrar_tentativa_falha(ip, dados.matricula)
         verificar_senha_falsa(dados.senha)
-        logger.warning(
-            "LOGIN_FALHA | Motivo=Usuario_nao_encontrado | IP=%s",
-            ip
+        # A matrícula digitada não é gravada: pode ser uma senha digitada no campo errado.
+        registrar_evento(
+            "LOGIN_FALHA",
+            resultado="NEGADO",
+            detalhes="Motivo=Usuario_nao_encontrado",
         )
         raise HTTPException(
             status_code=401,
@@ -47,10 +50,12 @@ def realizar_login(dados: LoginEntrada, request: Request):
     if not status or not senha_hash:
         registrar_tentativa_falha(ip, dados.matricula)
         verificar_senha_falsa(dados.senha)
-        logger.warning(
-            "LOGIN_FALHA | Usuario_ID=%s | Motivo=Usuario_inativo_ou_sem_hash | IP=%s",
-            usuario_id,
-            ip
+        registrar_evento(
+            "LOGIN_FALHA",
+            alvo_tipo="usuario",
+            alvo_id=usuario_id,
+            resultado="NEGADO",
+            detalhes="Motivo=Usuario_inativo_ou_sem_hash",
         )
         raise HTTPException(
             status_code=401,
@@ -59,10 +64,12 @@ def realizar_login(dados: LoginEntrada, request: Request):
 
     if not verificar_senha(dados.senha, senha_hash):
         registrar_tentativa_falha(ip, dados.matricula)
-        logger.warning(
-            "LOGIN_FALHA | Usuario_ID=%s | Motivo=Senha_invalida | IP=%s",
-            usuario_id,
-            ip
+        registrar_evento(
+            "LOGIN_FALHA",
+            alvo_tipo="usuario",
+            alvo_id=usuario_id,
+            resultado="NEGADO",
+            detalhes="Motivo=Senha_invalida",
         )
         raise HTTPException(
             status_code=401,
@@ -71,10 +78,11 @@ def realizar_login(dados: LoginEntrada, request: Request):
 
     token = criar_access_token(usuario_id)
 
-    logger.info(
-        "LOGIN_SUCESSO | Usuario_ID=%s | IP=%s",
-        usuario_id,
-        ip
+    registrar_evento(
+        "LOGIN_SUCESSO",
+        ator_id=usuario_id,
+        alvo_tipo="usuario",
+        alvo_id=usuario_id,
     )
 
     return {
