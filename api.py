@@ -1,7 +1,8 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from routers import auth, grupos, permissoes, roles, usuarios
+from utils.auditoria import ip_da_requisicao
 from utils.configuracao import configuracao_docs, obter_origens_permitidas
 
 app = FastAPI(
@@ -18,6 +19,18 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
+
+
+@app.middleware("http")
+async def guardar_ip_da_requisicao(request: Request, call_next):
+    ip = request.client.host if request.client else None
+    marcador = ip_da_requisicao.set(ip)
+
+    try:
+        return await call_next(request)
+    finally:
+        ip_da_requisicao.reset(marcador)
+
 
 app.include_router(auth.router)
 app.include_router(usuarios.router)
