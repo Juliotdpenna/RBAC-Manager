@@ -12,8 +12,8 @@ from database.repositorio import (
 from models.usuario import Usuario
 from regras import exigir_alvo_menos_privilegiado
 from schemas import UsuarioAtualizacao, UsuarioCriacao
+from utils.auditoria import registrar_evento
 from utils.autenticacao import exigir_permissao
-from utils.logs import logger
 from utils.seguranca import gerar_hash_senha
 
 router = APIRouter(prefix="/usuarios", tags=["Usuários"])
@@ -104,10 +104,11 @@ def criar_usuario(
 
     try:
         cadastrar_usuario(usuario)
-        logger.info(
-            "USUARIO_CRIADO | Admin_ID=%s | Usuario_ID=%s",
-            usuario_autenticado.id,
-            usuario.id
+        registrar_evento(
+            "USUARIO_CRIADO",
+            ator_id=usuario_autenticado.id,
+            alvo_tipo="usuario",
+            alvo_id=usuario.id,
         )
 
     except sqlite3.IntegrityError:
@@ -147,6 +148,18 @@ def atualizar_usuario_api(
 
     exigir_alvo_menos_privilegiado(usuario_autenticado, usuario_existente)
 
+    # Só os NOMES dos campos alterados vão para a auditoria, nunca os valores.
+    campos_alterados = [
+        campo
+        for campo, novo_valor in (
+            ("nome", dados.nome),
+            ("matricula", dados.matricula),
+            ("departamento", dados.departamento),
+            ("cargo", dados.cargo),
+        )
+        if getattr(usuario_existente, campo) != novo_valor
+    ]
+
     usuario_existente.nome = dados.nome
     usuario_existente.matricula = dados.matricula
     usuario_existente.departamento = dados.departamento
@@ -154,10 +167,12 @@ def atualizar_usuario_api(
 
     try:
         atualizar_usuario(usuario_existente)
-        logger.info(
-            "USUARIO_ATUALIZADO | Admin_ID=%s | Usuario_ID=%s",
-            usuario_autenticado.id,
-            usuario_existente.id
+        registrar_evento(
+            "USUARIO_ATUALIZADO",
+            ator_id=usuario_autenticado.id,
+            alvo_tipo="usuario",
+            alvo_id=usuario_existente.id,
+            detalhes="Campos=" + (",".join(campos_alterados) or "nenhum"),
         )
 
     except sqlite3.IntegrityError:
@@ -207,10 +222,11 @@ def excluir_usuario(
 
     try:
         desativar_usuario(usuario_id)
-        logger.info(
-            "USUARIO_DESATIVADO | Admin_ID=%s | Usuario_ID=%s",
-            usuario_autenticado.id,
-            usuario_id
+        registrar_evento(
+            "USUARIO_DESATIVADO",
+            ator_id=usuario_autenticado.id,
+            alvo_tipo="usuario",
+            alvo_id=usuario_id,
         )
     except ValueError:
         raise HTTPException(
@@ -246,10 +262,11 @@ def reativar_usuario_api(
 
     try:
         reativar_usuario(usuario_id)
-        logger.info(
-            "USUARIO_REATIVADO | Admin_ID=%s | Usuario_ID=%s",
-            usuario_autenticado.id,
-            usuario_id
+        registrar_evento(
+            "USUARIO_REATIVADO",
+            ator_id=usuario_autenticado.id,
+            alvo_tipo="usuario",
+            alvo_id=usuario_id,
         )
     except ValueError:
         raise HTTPException(
