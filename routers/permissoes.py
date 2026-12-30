@@ -12,8 +12,8 @@ from database.repositorio import (
 from models.permissao import Permissao
 from regras import PERMISSOES_PROTEGIDAS
 from schemas import PermissaoAtualizacao, PermissaoEntrada
+from utils.auditoria import registrar_evento
 from utils.autenticacao import exigir_permissao
-from utils.logs import logger
 
 router = APIRouter(prefix="/permissoes", tags=["Permissões"])
 
@@ -49,10 +49,11 @@ def criar_permissao(
 
     try:
         cadastrar_permissao(permissao)
-        logger.info(
-            "PERMISSAO_CRIADA | Admin_ID=%s | Permissao_ID=%s",
-            usuario_autenticado.id,
-            permissao.id
+        registrar_evento(
+            "PERMISSAO_CRIADA",
+            ator_id=usuario_autenticado.id,
+            alvo_tipo="permissao",
+            alvo_id=permissao.id,
         )
     except sqlite3.IntegrityError:
         raise HTTPException(
@@ -91,10 +92,11 @@ def excluir_permissao(
 
     try:
         desativar_permissao(permissao_id)
-        logger.info(
-            "PERMISSAO_DESATIVADA | Admin_ID=%s | Permissao_ID=%s",
-            usuario_autenticado.id,
-            permissao_id
+        registrar_evento(
+            "PERMISSAO_DESATIVADA",
+            ator_id=usuario_autenticado.id,
+            alvo_tipo="permissao",
+            alvo_id=permissao_id,
         )
 
     except ValueError:
@@ -140,15 +142,27 @@ def atualizar_permissao_api(
             detail="Esta permissão é protegida e não pode ser alterada.",
         )
 
+    # Só os NOMES dos campos alterados vão para a auditoria, nunca os valores.
+    campos_alterados = [
+        campo
+        for campo, novo_valor in (
+            ("nome", dados.nome),
+            ("descricao", dados.descricao),
+        )
+        if getattr(permissao_existente, campo) != novo_valor
+    ]
+
     permissao_existente.nome = dados.nome
     permissao_existente.descricao = dados.descricao
 
     try:
         atualizar_permissao(permissao_existente)
-        logger.info(
-            "PERMISSAO_ATUALIZADA | Admin_ID=%s | Permissao_ID=%s",
-            usuario_autenticado.id,
-            permissao_id
+        registrar_evento(
+            "PERMISSAO_ATUALIZADA",
+            ator_id=usuario_autenticado.id,
+            alvo_tipo="permissao",
+            alvo_id=permissao_id,
+            detalhes="Campos=" + (",".join(campos_alterados) or "nenhum"),
         )
 
     except sqlite3.IntegrityError:
@@ -184,10 +198,11 @@ def reativar_permissao_api(
 ):
     try:
         reativar_permissao(permissao_id)
-        logger.info(
-            "PERMISSAO_REATIVADA | Admin_ID=%s | Permissao_ID=%s",
-            usuario_autenticado.id,
-            permissao_id
+        registrar_evento(
+            "PERMISSAO_REATIVADA",
+            ator_id=usuario_autenticado.id,
+            alvo_tipo="permissao",
+            alvo_id=permissao_id,
         )
 
     except ValueError:
