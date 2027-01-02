@@ -15,8 +15,8 @@ from database.repositorio import (
 from models.role import Role
 from regras import bloquear_role_protegida, exigir_posse_das_permissoes
 from schemas import RoleAtualizacao, RoleEntrada
+from utils.auditoria import registrar_evento
 from utils.autenticacao import exigir_permissao
-from utils.logs import logger
 
 router = APIRouter(prefix="/roles", tags=["Roles"])
 
@@ -59,10 +59,11 @@ def criar_role(
 
     try:
         cadastrar_role(role)
-        logger.info(
-            "ROLE_CRIADA | Admin_ID=%s | Role_ID=%s",
-            usuario_autenticado.id,
-            role.id
+        registrar_evento(
+            "ROLE_CRIADA",
+            ator_id=usuario_autenticado.id,
+            alvo_tipo="role",
+            alvo_id=role.id,
         )
     except sqlite3.IntegrityError:
         raise HTTPException(
@@ -108,11 +109,12 @@ def associar_permissao_a_role(
 
     try:
         associar_permissao_role(role_id, permissao_id)
-        logger.info(
-            "PERMISSAO_ASSOCIADA_ROLE | Admin_ID=%s | Role_ID=%s | Permissao_ID=%s",
-            usuario_autenticado.id,
-            role_id,
-            permissao_id
+        registrar_evento(
+            "PERMISSAO_ASSOCIADA_ROLE",
+            ator_id=usuario_autenticado.id,
+            alvo_tipo="role",
+            alvo_id=role_id,
+            detalhes=f"Permissao_ID={permissao_id}",
         )
     except sqlite3.IntegrityError:
         raise HTTPException(
@@ -180,15 +182,27 @@ def atualizar_role_api(
             detail="Role não encontrada.",
         )
 
+    # Só os NOMES dos campos alterados vão para a auditoria, nunca os valores.
+    campos_alterados = [
+        campo
+        for campo, novo_valor in (
+            ("nome", dados.nome),
+            ("descricao", dados.descricao),
+        )
+        if getattr(role_existente, campo) != novo_valor
+    ]
+
     role_existente.nome = dados.nome
     role_existente.descricao = dados.descricao
 
     try:
         atualizar_role(role_existente)
-        logger.info(
-            "ROLE_ATUALIZADA | Admin_ID=%s | Role_ID=%s",
-            usuario_autenticado.id,
-            role_id
+        registrar_evento(
+            "ROLE_ATUALIZADA",
+            ator_id=usuario_autenticado.id,
+            alvo_tipo="role",
+            alvo_id=role_id,
+            detalhes="Campos=" + (",".join(campos_alterados) or "nenhum"),
         )
 
     except sqlite3.IntegrityError:
@@ -218,10 +232,11 @@ def desativar_role_api(
 
     try:
         desativar_role(role_id)
-        logger.info(
-            "ROLE_DESATIVADA | Admin_ID=%s | Role_ID=%s",
-            usuario_autenticado.id,
-            role_id
+        registrar_evento(
+            "ROLE_DESATIVADA",
+            ator_id=usuario_autenticado.id,
+            alvo_tipo="role",
+            alvo_id=role_id,
         )
 
     except ValueError:
@@ -259,13 +274,14 @@ def reativar_role_api(
         usuario_autenticado,
         [p for p in role.permissoes if p.status],
     )
-    
+
     try:
         reativar_role(role_id)
-        logger.info(
-            "ROLE_REATIVADA | Admin_ID=%s | Role_ID=%s",
-            usuario_autenticado.id,
-            role_id
+        registrar_evento(
+            "ROLE_REATIVADA",
+            ator_id=usuario_autenticado.id,
+            alvo_tipo="role",
+            alvo_id=role_id,
         )
 
     except ValueError:
@@ -296,11 +312,12 @@ def remover_permissao_da_role(
 
     try:
         desassociar_permissao_role(role_id, permissao_id)
-        logger.info(
-            "PERMISSAO_REMOVIDA_ROLE | Admin_ID=%s | Role_ID=%s | Permissao_ID=%s",
-            usuario_autenticado.id,
-            role_id,
-            permissao_id
+        registrar_evento(
+            "PERMISSAO_REMOVIDA_ROLE",
+            ator_id=usuario_autenticado.id,
+            alvo_tipo="role",
+            alvo_id=role_id,
+            detalhes=f"Permissao_ID={permissao_id}",
         )
 
     except ValueError:
